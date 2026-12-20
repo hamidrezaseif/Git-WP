@@ -100,6 +100,7 @@ if (!class_exists('WPGC_Remote_Agent_050')) {
 
         public function status($request) {
             global $wp_version;
+            require_once ABSPATH . 'wp-admin/includes/file.php';
             if (!function_exists('get_plugins')) {
                 require_once ABSPATH . 'wp-admin/includes/plugin.php';
             }
@@ -211,7 +212,9 @@ if (!class_exists('WPGC_Remote_Agent_050')) {
             $content = isset($request['content']) ? (string) $request['content'] : '';
             $expected_hash = isset($request['expected_sha256']) ? strtolower((string) $request['expected_sha256']) : '';
 
-            if ($path === '' || strlen($content) > self::MAX_BODY_BYTES || strpos($path, "\\0") !== false || strpos($path, '..') !== false || $path[0] === '/') {
+            $extension = strtolower(pathinfo($path, PATHINFO_EXTENSION));
+            $allowed_extensions = ['php', 'phtml', 'inc', 'css', 'scss', 'js', 'mjs', 'json', 'html', 'htm', 'txt', 'md', 'xml', 'yml', 'yaml', 'svg', 'po', 'pot', 'sql', 'conf', 'ini'];
+            if ($path === '' || strlen($content) > self::MAX_BODY_BYTES || strpos($path, "\\0") !== false || strpos($path, '..') !== false || $path[0] === '/' || !in_array($extension, $allowed_extensions, true)) {
                 return new WP_Error('wpgc_invalid_file', 'Invalid file path or content size.', ['status' => 400]);
             }
             if (!preg_match('~^wp-content/(plugins|themes)/[A-Za-z0-9._/-]+$~', $path)) {
