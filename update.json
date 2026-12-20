@@ -1,9 +1,9 @@
 {
-  "version": "1.2.2",
-  "package": "https://github.com/hamidrezaseif/Git-WP/releases/download/v1.2.2/wp-github-connect.zip",
+  "version": "1.3.0",
+  "package": "https://github.com/hamidrezaseif/Git-WP/releases/download/v1.3.0/wp-github-connect.zip",
   "url": "https://github.com/hamidrezaseif/Git-WP",
   "requires": "6.2",
   "requires_php": "7.4",
   "tested": "6.9",
-  "changelog": "1.2.2: Fix remote API boot registration, load WordPress filesystem helpers, initialize WP_Filesystem before extraction, detect nested plugin roots, and make GitHub Actions deployment self-recovering with authenticated bootstrap and OPcache invalidation."
+  "changelog": "1.3.0: Paginate accessible GitHub repositories and branches and allow each WordPress site owner to select repositories and branches from their own authorized GitHub account."
 }
