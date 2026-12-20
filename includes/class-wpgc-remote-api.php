@@ -21,6 +21,15 @@ final class WPGC_Remote_API {
             'callback' => [__CLASS__, 'status'],
             'permission_callback' => [__CLASS__, 'permission'],
         ]);
+        register_rest_route(self::NS, '/deploy', [
+            'methods' => 'POST',
+            'callback' => [__CLASS__, 'deploy'],
+            'permission_callback' => [__CLASS__, 'permission'],
+            'args' => [
+                'type' => ['required' => true, 'type' => 'string', 'enum' => ['plugin', 'theme']],
+                'slug' => ['required' => true, 'type' => 'string'],
+            ],
+        ]);
         register_rest_route(self::NS, '/plugins', [
             'methods' => 'GET',
             'callback' => [__CLASS__, 'plugins'],
@@ -104,7 +113,34 @@ final class WPGC_Remote_API {
                 'install_themes' => current_user_can('install_themes'),
                 'edit_plugins' => current_user_can('edit_plugins'),
             ],
-            'api_version' => '1.0.0',
+            'api_version' => '1.2.0',
+        ]);
+    }
+
+    /**
+     * Deploy the repository and branch already selected in GitHub Connect settings.
+     * The existing deployment routine validates the package and creates a rollback backup.
+     */
+    public static function deploy($request) {
+        if (!current_user_can('manage_options')) return self::error('forbidden', 'Administrator capability required.', 403);
+        $type = sanitize_key(self::arg($request, 'type'));
+        $slug = sanitize_text_field(self::arg($request, 'slug'));
+        if (!in_array($type, ['plugin', 'theme'], true) || !preg_match('/^[a-z0-9][a-z0-9._-]{0,79}$/i', $slug)) {
+            return self::error('invalid_target', 'A valid deployment type and destination folder are required.');
+        }
+        if (empty($GLOBALS['wpgc_v1_instance']) || !($GLOBALS['wpgc_v1_instance'] instanceof WPGC_V1)) {
+            return self::error('deployment_unavailable', 'GitHub deployment service is unavailable.', 503);
+        }
+        $result = $GLOBALS['wpgc_v1_instance']->remote_deploy($type, $slug);
+        if (is_wp_error($result)) return $result;
+        if (!$result) return self::error('deploy_failed', 'Deployment did not complete.', 500);
+        return rest_ensure_response([
+            'success' => true,
+            'type' => $type,
+            'slug' => $slug,
+            'backup_created' => true,
+            'repository' => sanitize_text_field((string) (get_option('wpgc_v1_settings', [])['repo'] ?? '')),
+            'branch' => sanitize_text_field((string) (get_option('wpgc_v1_settings', [])['branch'] ?? 'main')),
         ]);
     }
 
