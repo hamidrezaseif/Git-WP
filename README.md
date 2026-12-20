@@ -1,13 +1,38 @@
 # WP GitHub Connect
 
-Development repository for the WordPress plugin **WP GitHub Connect**.
+WordPress plugin for editing repository files through GitHub, inspecting site diagnostics, and managing installed plugins and themes from the WordPress administrator.
 
 ## Current version
-0.3.0 — authenticated read-only diagnostics API added; 0.2 admin tools retained.
+0.4.1
 
-## Source
-- Plugin bootstrap: `wp-github-connect/wp-github-connect.php`
-- Plugin readme: `wp-github-connect/readme.txt`
+## Main files
+- Plugin bootstrap: `wp-github-connect.php`
+- Plugin readme: `readme.txt`
+- GitHub updater: `includes/class-wpgc-github-updater.php`
+- Local plugin/theme manager: `includes/class-wpgc-remote-manager.php`
 
-## Release workflow
-Changes are developed on feature branches and should be reviewed before merging to main. Run PHP lint and test against a staging WordPress site before production deployment. Never commit API keys, GitHub tokens, production configuration, or database dumps.
+## GitHub updater
+The plugin checks the public release manifest at:
+
+`https://raw.githubusercontent.com/hamidrezaseif/Git-WP/release/0.4.1-stable/update.json`
+
+When the manifest version is newer than the installed plugin version, the updater adds a normal WordPress plugin update entry. WordPress downloads the branch archive and runs its native Plugin Upgrader against the existing plugin basename.
+
+To publish a future update:
+1. Create a release branch containing the new plugin code.
+2. Update the plugin header version.
+3. Update `update.json` with the new version and matching branch archive URL.
+4. Commit and push the branch.
+5. Verify the manifest and package archive before announcing the update.
+
+The updater checks metadata at most once every six hours per site. Use Dashboard > Updates > Check Again to clear the local metadata cache and check immediately.
+
+## Safety and limitations
+- The updater is an update delivery mechanism, not continuous deployment.
+- Updates are delivered only when a new version is committed and the manifest is updated.
+- WordPress core handles package installation and replacement; keep a full backup before updating production.
+- The plugin's remote diagnostics API remains read-only.
+- No live production-site integration test is claimed by this repository change. Verify on staging before production rollout.
+
+## Development
+Run PHP lint on every PHP file before merging. Test update discovery and an actual in-place update on a staging WordPress site.
