@@ -106,7 +106,7 @@ final class WP_GitHub_Connect_V030 {
         echo '<table class="form-table"><tr><th>Fine-grained GitHub token</th><td><input class="regular-text" type="password" name="token" autocomplete="new-password" placeholder="' . ($s['token'] ? 'Token saved; enter only to replace' : 'github_pat_...') . '"><p class="description">Grant Contents: Read and write and Metadata: Read-only, restricted to this repository.</p></td></tr>';
         echo '<tr><th>Repository</th><td><input class="regular-text" name="repo" value="' . esc_attr($s['repo']) . '" placeholder="owner/repository"></td></tr>';
         echo '<tr><th>Branch</th><td><input class="regular-text" name="branch" value="' . esc_attr($s['branch']) . '"></td></tr>';
-        echo '<tr><th>Remote API key</th><td><input class="regular-text" type="password" name="remote_key" autocomplete="new-password" placeholder="' . ($s['remote_key_hash'] ? 'Key saved; enter only to replace' : 'Generate a random key of 32+ characters') . '"><p class="description">Enables authenticated, read-only remote diagnostics. The key is stored as a SHA-256 hash and cannot be retrieved.</p></td></tr></table>');
+        echo '<tr><th>Remote API key</th><td><input class="regular-text" type="password" name="remote_key" autocomplete="new-password" placeholder="' . ($s['remote_key_hash'] ? 'Key saved; enter only to replace' : 'Generate a random key of 32+ characters') . '"><p class="description">Enables authenticated, read-only remote diagnostics. The key is stored as a SHA-256 hash and cannot be retrieved.</p></td></tr></table>';
         submit_button('Save GitHub settings'); echo '</form>';
         if ($s['token']) {
             $user = $this->github_request('GET', '/user');
