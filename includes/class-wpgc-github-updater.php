@@ -9,7 +9,7 @@ if (!defined('ABSPATH')) {
 
 if (!class_exists('WPGC_GitHub_Updater_041')) {
     final class WPGC_GitHub_Updater_041 {
-        const METADATA_URL = 'https://raw.githubusercontent.com/hamidrezaseif/Git-WP/release/0.4.1-stable/update.json';
+        const METADATA_URL = 'https://raw.githubusercontent.com/hamidrezaseif/Git-WP/main/update.json';
         const CACHE_KEY = 'wpgc_github_update_metadata_041';
 
         private $plugin_file;
