@@ -155,3 +155,4 @@ $GLOBALS['wpgc_v1_instance'] = new WPGC_V1();
 
 // Authenticated remote management API (WordPress REST API + Application Passwords).
 require_once plugin_dir_path(__FILE__) . 'includes/class-wpgc-remote-api.php';
+WPGC_Remote_API::boot();
