@@ -14,6 +14,27 @@ https://YOUR-SITE.example/wp-json/wpgc/v1
 
 All endpoints require an authenticated user with `manage_options`. Individual actions also check the corresponding WordPress capability. The API does not expose database queries, arbitrary PHP execution, or access to uploads. WordPress core updates are available only through the guarded `/core/update` endpoint described below.
 
+## MCP server for ChatGPT-compatible clients
+
+WP GitHub Connect 1.4.0 exposes a stateless Streamable HTTP MCP endpoint directly from WordPress:
+
+```
+https://YOUR-SITE.example/wp-json/wpgc/v1/mcp
+```
+
+This is not a second WordPress plugin or an external relay. The MCP endpoint delegates to the same authenticated remote API and the existing GitHub deployment service. It exposes tools for site status, core status, plugin/theme inventory and management, GitHub package deployment, and managed text-file operations.
+
+- Transport: HTTPS POST, JSON-RPC, Streamable HTTP (MCP protocol `2026-07-28`); legacy `2025-11-25`, `2025-06-18`, and `2025-03-26` initialization clients are also supported.
+- Authentication: WordPress Application Password over HTTPS using HTTP Basic authentication.
+- Authorization: WordPress `manage_options` plus the capability checks of each operation.
+- Write safety: every MCP write tool requires `confirm: true`; deletion and deployment tools are marked destructive. Core updates additionally require an exact version from `GET /core` and a verified off-site files-and-database backup.
+- Scope: no arbitrary PHP execution, SQL execution, uploads access, arbitrary repository URL, or anonymous endpoint.
+- Stateless: no MCP session store or session identifier is required.
+
+For a compatible ChatGPT client, add a custom MCP server using the endpoint above and HTTP Basic authentication. Use a dedicated WordPress administrator account and an Application Password. Never put the Application Password in this repository or in a chat message. If the ChatGPT account or workspace does not expose custom MCP server connections, this endpoint cannot bypass that account-level restriction; use a supported MCP client or an eligible ChatGPT workspace.
+
+Before enabling write tools on production, deploy this plugin version to a staging site, test `server/discover`, `tools/list`, and read-only tools, then test writes against disposable plugins/themes. This repository change does not itself install or activate the plugin on any live site.
+
 ## ChatGPT Action / Executor
 
 The repository includes a reusable OpenAPI 3.1 contract at `openapi/chatgpt-action.yaml`. Before importing it into a Custom GPT Action, replace `YOUR-SITE.example` with the target site's HTTPS hostname. Select HTTP Basic authentication and use a dedicated WordPress administrator username and Application Password. Each site must have its own Action configuration and credentials. Never paste credentials into chat or commit them to GitHub. Start with `GET /status`, `GET /core`, `GET /plugins`, and `GET /themes` before permitting writes.
