@@ -244,7 +244,7 @@ final class WPGC_MCP {
             return self::response($id, [
                 'resultType' => 'complete',
                 'supportedVersions' => [self::PROTOCOL_VERSION],
-                'capabilities' => ['tools' => (object) [], 'resources' => (object) []],
+                'capabilities' => ['tools' => (object) []],
                 '_meta' => [
                     'io.modelcontextprotocol/serverInfo' => [
                         'name' => 'wp-github-connect',
