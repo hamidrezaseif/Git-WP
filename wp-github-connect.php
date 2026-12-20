@@ -1,7 +1,7 @@
 <?php
 /**
  * Plugin Name: WP GitHub Connect
- * Description: GitHub repository editor, WordPress file manager, and installed plugin inventory.
+ * Description: GitHub-backed code editing, WordPress diagnostics, and authenticated remote site management.
  * Version: 0.5.0
  * Requires at least: 6.2
  * Requires PHP: 7.4
