@@ -1,40 +1,32 @@
 # WP GitHub Connect
 
-WordPress plugin for editing repository files through GitHub, inspecting site diagnostics, and managing installed plugins and themes from the WordPress administrator.
+WordPress plugin for GitHub-backed code editing, site diagnostics, plugin/theme management, and authenticated remote operations.
 
-## Current version
-0.4.1
+## Version 0.5.0
 
-## Main files
-- Plugin bootstrap: `wp-github-connect.php`
-- Plugin readme: `readme.txt`
-- GitHub updater: `includes/class-wpgc-github-updater.php`
-- Local plugin/theme manager: `includes/class-wpgc-remote-manager.php`
+### New Remote Agent
 
-## GitHub updater
-The plugin checks the public release manifest at:
+- `GET /wp-json/wpgc/v1/remote/status`: runtime and filesystem capability information.
+- `POST /wp-json/wpgc/v1/remote/execute`: allowlisted plugin/theme install, update, activate, deactivate, and delete operations.
+- `POST /wp-json/wpgc/v1/remote/file`: backup-first writes limited to `wp-content/plugins/` and `wp-content/themes/`.
 
-`https://raw.githubusercontent.com/hamidrezaseif/Git-WP/main/update.json`
+All Remote Agent calls require HTTPS, `X-WPGC-Key`, a Unix timestamp in `X-WPGC-Timestamp`, and a unique one-time `X-WPGC-Nonce`. Requests expire after five minutes and are limited to 30 per minute per key.
 
-When the manifest version is newer than the installed plugin version, the updater adds a normal WordPress plugin update entry. WordPress downloads the branch archive and runs its native Plugin Upgrader against the existing plugin basename.
+Remote plugin/theme installation is limited to WordPress.org slugs. File writes are limited to 1 MB and are protected by a backup plus optional SHA-256 optimistic concurrency check. The agent deliberately exposes no shell execution, PHP eval, arbitrary URL fetch, or WordPress core/config file writes.
 
-To publish a future update:
-1. Create a release branch containing the new plugin code.
-2. Update the plugin header version.
-3. Update `update.json` with the new version and matching branch archive URL.
-4. Commit and push the branch.
-5. Verify the manifest and package archive before announcing the update.
+### Existing features
+- GitHub repository text editor
+- Local WordPress text editor with backups
+- Read-only diagnostics and inventory
+- Native WordPress update checker
+- Local plugin/theme manager and audit log
 
-The updater checks metadata at most once every six hours per site. Use Dashboard > Updates > Check Again to clear the local metadata cache and check immediately.
+## Important limitations
+This is a first remote-control layer, not a complete CI/CD platform. It does not yet provide automatic deployment from arbitrary GitHub repositories, database migrations, full-site snapshots, or guaranteed automatic rollback. Live production integration testing has not been performed. Test on staging with independent backups before production use.
 
-For future versions, update the manifest on the default `main` branch with the new version and the package URL of the corresponding release branch. The updater code does not need to be changed for each release.
-
-## Safety and limitations
-- The updater is an update delivery mechanism, not continuous deployment.
-- Updates are delivered only when a new version is committed and the manifest is updated.
-- WordPress core handles package installation and replacement; keep a full backup before updating production.
-- The plugin's remote diagnostics API remains read-only.
-- No live production-site integration test is claimed by this repository change. Verify on staging before production rollout.
-
-## Development
-Run PHP lint on every PHP file before merging. Test update discovery and an actual in-place update on a staging WordPress site.
+## Release process
+1. Create a release branch.
+2. Update the plugin header and documentation.
+3. Run PHP lint and staging integration tests.
+4. Update the default-branch `update.json` manifest to point at the tested release package.
+5. Publish the release.
