@@ -1,9 +1,9 @@
 {
-  "version": "1.0.0",
+  "version": "1.0.1",
   "package": "https://github.com/hamidrezaseif/Git-WP/archive/refs/heads/release/1.0.0-github-deploy.zip",
   "url": "https://github.com/hamidrezaseif/Git-WP",
   "requires": "6.2",
   "requires_php": "7.4",
   "tested": "6.9",
-  "changelog": "GitHub OAuth, repository file read/write/delete, plugin/theme deployment with backup and rollback."
+  "changelog": "1.0.1: Animated GitHub connection card, verified account status, refreshed responsive admin UI."
 }
