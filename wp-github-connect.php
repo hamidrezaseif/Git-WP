@@ -97,7 +97,7 @@ final class WP_GitHub_Connect_V031 {
     public function github_page() {
         if (!current_user_can('manage_options')) return;
         $s = $this->settings();
-        echo '<div class="wrap"><h1>WP GitHub Connect 0.3.1</h1>';
+        echo '<div class="wrap"><h1>WP GitHub Connect 0.4.0</h1>';
         if (isset($_GET['saved'])) $this->notice('Settings saved.');
         if (isset($_GET['disconnected'])) $this->notice('GitHub connection settings removed.');
         echo '<p>Configure a GitHub repository and edit existing text files in that repository. Commits are written directly to the selected branch.</p>';
@@ -388,4 +388,6 @@ final class WP_GitHub_Connect_V031 {
     }
 
 }
-new WP_GitHub_Connect_V031();\n\nrequire_once __DIR__ . '/includes/class-wpgc-remote-manager.php';
+require_once __DIR__ . '/includes/class-wpgc-remote-manager.php';
+new WP_GitHub_Connect_V031();
+new WPGC_Remote_Manager();
