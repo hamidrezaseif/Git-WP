@@ -31,7 +31,9 @@ This is not a second WordPress plugin or an external relay. The MCP endpoint del
 - Scope: no arbitrary PHP execution, SQL execution, uploads access, arbitrary repository URL, or anonymous endpoint.
 - Stateless: no MCP session store or session identifier is required.
 
-For a compatible ChatGPT client, add a custom MCP server using the endpoint above and HTTP Basic authentication. Use a dedicated WordPress administrator account and an Application Password. Never put the Application Password in this repository or in a chat message. If the ChatGPT account or workspace does not expose custom MCP server connections, this endpoint cannot bypass that account-level restriction; use a supported MCP client or an eligible ChatGPT workspace.
+For generic MCP clients that support HTTP Basic authentication, use a dedicated WordPress administrator account and an Application Password. Never put the Application Password in this repository or in a chat message.
+
+**ChatGPT compatibility limitation:** this release implements the MCP transport and tools, but its authentication is WordPress Application Password / HTTP Basic. OpenAI's current authenticated custom-MCP integration expects OAuth 2.1; this plugin does not yet implement that OAuth flow. Therefore, do not assume this endpoint can be connected directly to ChatGPT's custom MCP app until an OAuth 2.1 adapter is added and tested. In addition, custom MCP connections on ChatGPT web are currently available to Business and Enterprise/Edu workspaces, not every personal account. The endpoint remains usable by MCP clients that support HTTP Basic.
 
 Before enabling write tools on production, deploy this plugin version to a staging site, test `server/discover`, `tools/list`, and read-only tools, then test writes against disposable plugins/themes. This repository change does not itself install or activate the plugin on any live site.
 
