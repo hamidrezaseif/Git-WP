@@ -81,7 +81,7 @@ final class WPGC_Remote_Manager {
         echo '<form style="display:inline-block;margin:2px" method="post" action="' . esc_url(admin_url('admin-post.php')) . '">';
         echo '<input type="hidden" name="action" value="wpgc_manage_item"><input type="hidden" name="operation" value="' . esc_attr($op) . '"><input type="hidden" name="type" value="' . esc_attr($type) . '"><input type="hidden" name="slug" value="' . esc_attr($slug) . '">';
         wp_nonce_field('wpgc_manage_item');
-        if (in_array($op, ['delete'], true)) echo '<input type="hidden" name="confirm" value="' . esc_attr(strtoupper($type) . ' DELETE') . '">';
+        echo '<input type="hidden" name="confirm" value="' . esc_attr(strtoupper($type) . ' ' . strtoupper($op)) . '">';
         submit_button($label, $op === 'delete' ? 'delete' : 'secondary', 'submit', false, ['style'=>'padding:2px 8px;height:auto']);
         echo '</form>';
     }
@@ -114,7 +114,7 @@ final class WPGC_Remote_Manager {
     private function operate($type, $op, $slug, $confirm = '') {
         if (!in_array($type, ['plugin', 'theme'], true) || !in_array($op, ['install','activate','deactivate','update','delete'], true)) return new WP_Error('wpgc_invalid_action', 'Invalid operation.');
         if (!$slug || strlen($slug) > 200 || strpos($slug, '..') !== false) return new WP_Error('wpgc_invalid_target', 'Invalid target.');
-        if ($op === 'delete' && $confirm !== strtoupper($type) . ' DELETE') return new WP_Error('wpgc_confirmation_required', 'Delete confirmation missing.');
+        if ($confirm !== strtoupper($type) . ' ' . strtoupper($op)) return new WP_Error('wpgc_confirmation_required', 'Operation confirmation missing. Expected: ' . strtoupper($type) . ' ' . strtoupper($op) . '.');
         require_once ABSPATH . 'wp-admin/includes/file.php';
         require_once ABSPATH . 'wp-admin/includes/plugin.php';
         require_once ABSPATH . 'wp-admin/includes/theme.php';
