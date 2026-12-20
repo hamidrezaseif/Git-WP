@@ -120,6 +120,8 @@ final class WPGC_V1 {
   if(!class_exists('ZipArchive'))return new WP_Error('zip','PHP ZipArchive is required for backup and rollback.');
   $url='https://api.github.com'.$this->rp().'/zipball/'.rawurlencode($s['branch']);$r=wp_remote_get($url,['timeout'=>90,'redirection'=>5,'headers'=>['Authorization'=>'Bearer '.$this->token(),'Accept'=>'application/vnd.github+json','User-Agent'=>'WP-GitHub-Connect']]);if(is_wp_error($r))return $r;$body=wp_remote_retrieve_body($r);if(wp_remote_retrieve_response_code($r)!==200||strlen($body)>self::MAX_ZIP)return new WP_Error('archive','GitHub ZIP download failed or is larger than 50 MB.');
   require_once ABSPATH.'wp-admin/includes/file.php';
+  global $wp_filesystem;
+  if (!WP_Filesystem() || !is_object($wp_filesystem)) { return new WP_Error('fs_unavailable','Could not initialize the WordPress filesystem for deployment.'); }
   $zip=wp_tempnam('wpgc.zip');file_put_contents($zip,$body);$work=trailingslashit(get_temp_dir()).'wpgc-'.wp_generate_password(10,false,false);wp_mkdir_p($work);$u=unzip_file($zip,$work);@unlink($zip);if(is_wp_error($u)){$this->rm($work);return $u;}
   $roots=glob($work.'/*',GLOB_ONLYDIR);if(!$roots||count($roots)!==1){$this->rm($work);return new WP_Error('archive','Unexpected GitHub archive layout.');}$src=$roots[0];
   if($type==='plugin'){$valid=false;foreach(glob($src.'/*.php') as $f){$h=file_get_contents($f,false,null,0,8192);if(preg_match('/^[ \t\/*#@]*Plugin Name\s*:/mi',$h)){$valid=true;break;}}if(!$valid){$this->rm($work);return new WP_Error('plugin','Plugin Name header not found at repository root.');}}
