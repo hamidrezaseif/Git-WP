@@ -74,6 +74,26 @@ jobs:
             exit 1
           }
 
+          # Back up the REST API class too; status identity fields are implemented there.
+          curl --silent --show-error --fail \
+            --user "$WP_USER:$WP_APP_PASSWORD" \
+            --get --data-urlencode "area=plugins" \
+            --data-urlencode "path=wp-github-connect/includes/class-wpgc-remote-api.php" \
+            "$WP_API_BASE/files" --output /tmp/wpgc-api-original.json
+          jq -e '.content | type == "string"' /tmp/wpgc-api-original.json >/dev/null
+          API_BACKUP_PATH="wp-github-connect/includes/class-wpgc-remote-api.php.predeploy-${GITHUB_SHA:0:8}.bak"
+          jq -n --arg area "plugins" --arg path "$API_BACKUP_PATH" \
+            --rawfile content <(jq -r '.content' /tmp/wpgc-api-original.json) \
+            '{area:$area,path:$path,content:$content}' > /tmp/wpgc-api-backup.json
+          CODE="$(curl --silent --show-error --output /tmp/wpgc-api-backup-response.json --write-out '%{http_code}' \
+            --user "$WP_USER:$WP_APP_PASSWORD" --header "Content-Type: application/json" \
+            --request PUT --data-binary @/tmp/wpgc-api-backup.json "$WP_API_BASE/files" || true)"
+          test "$CODE" = "200" && jq -e '.success == true' /tmp/wpgc-api-backup-response.json >/dev/null || {
+            cat /tmp/wpgc-api-backup-response.json || true
+            echo "::error::Could not create a pre-deploy copy of the REST API class"
+            exit 1
+          }
+
           jq -n --arg area "plugins" --arg path "wp-github-connect/wp-github-connect.php" \
             --rawfile content /tmp/wp-github-connect.php \
             '{area:$area,path:$path,content:$content}' > /tmp/wpgc-bootstrap.json
@@ -84,6 +104,19 @@ jobs:
           cat /tmp/wpgc-bootstrap-response.json || true
           test "$CODE" = "200" && jq -e '.success == true' /tmp/wpgc-bootstrap-response.json >/dev/null || {
             echo "::error::Could not update the installed deployment runner"
+            exit 1
+          }
+
+          jq -n --arg area "plugins" --arg path "wp-github-connect/includes/class-wpgc-remote-api.php" \
+            --rawfile content <(curl --silent --show-error --fail --location \
+              "https://raw.githubusercontent.com/hamidrezaseif/Git-WP/${GITHUB_SHA}/includes/class-wpgc-remote-api.php") \
+            '{area:$area,path:$path,content:$content}' > /tmp/wpgc-api-bootstrap.json
+          CODE="$(curl --silent --show-error --output /tmp/wpgc-api-bootstrap-response.json --write-out '%{http_code}' \
+            --user "$WP_USER:$WP_APP_PASSWORD" --header "Content-Type: application/json" \
+            --request PUT --data-binary @/tmp/wpgc-api-bootstrap.json "$WP_API_BASE/files" || true)"
+          test "$CODE" = "200" && jq -e '.success == true' /tmp/wpgc-api-bootstrap-response.json >/dev/null || {
+            cat /tmp/wpgc-api-bootstrap-response.json || true
+            echo "::error::Could not update the installed REST API class"
             exit 1
           }
 
@@ -128,12 +161,18 @@ jobs:
               http_response_code(404);
               exit;
           }
-          $target = __DIR__ . '/wp-github-connect.php';
+          $targets = [__DIR__ . '/wp-github-connect.php', __DIR__ . '/includes/class-wpgc-remote-api.php'];
           $supported = function_exists('opcache_invalidate');
-          $invalidated = $supported ? opcache_invalidate($target, true) : false;
+          $results = [];
+          if ($supported) {
+              foreach ($targets as $target) {
+                  $results[$target] = opcache_invalidate($target, true);
+              }
+          }
+          $invalidated = $supported && !in_array(false, $results, true);
           @unlink(__FILE__);
           header('Content-Type: application/json');
-          echo json_encode(['opcache_supported' => $supported, 'invalidated' => $invalidated]);
+          echo json_encode(['opcache_supported' => $supported, 'invalidated' => $invalidated, 'files' => $results]);
           PHP
           sed -i "s/__TOKEN__/$TOKEN/" /tmp/wpgc-opcache-reset.php
 
