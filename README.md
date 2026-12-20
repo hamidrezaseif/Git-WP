@@ -1,40 +1,24 @@
-# WP GitHub Connect
+# WP GitHub Connect 1.0.0
 
-WordPress plugin for editing repository files through GitHub, inspecting site diagnostics, and managing installed plugins and themes from the WordPress administrator.
+A WordPress admin plugin to connect to GitHub, read and write repository files, and deploy a selected branch to a WordPress plugin or theme directory.
 
-## Current version
-0.4.1
+## Features
+- GitHub OAuth login (no manually pasted personal access token).
+- Browse repositories accessible to the authorized GitHub account, including private repositories.
+- Browse folders; read, create, edit, and delete text files; commit changes directly to GitHub.
+- Deploy a selected branch as a WordPress plugin or theme.
+- Back up the existing destination before deployment and restore a backup with Rollback.
 
-## Main files
-- Plugin bootstrap: `wp-github-connect.php`
-- Plugin readme: `readme.txt`
-- GitHub updater: `includes/class-wpgc-github-updater.php`
-- Local plugin/theme manager: `includes/class-wpgc-remote-manager.php`
+## Setup
+1. Create a GitHub OAuth App in GitHub Developer Settings.
+2. Copy the exact Authorization callback URL shown on the WordPress plugin settings page into the OAuth App.
+3. Save the OAuth Client ID and Client Secret in WordPress > GitHub Connect.
+4. Click Connect to GitHub and authorize repository access.
+5. Select the repository and branch.
 
-## GitHub updater
-The plugin checks the public release manifest at:
+## Deployment requirements
+PHP ZipArchive must be enabled and WordPress must be able to write to its plugin/theme directories. A plugin repository must have a PHP file with a Plugin Name header at its root. A theme repository must have a root style.css containing Theme Name. The deployment target folder is chosen in WordPress.
 
-`https://raw.githubusercontent.com/hamidrezaseif/Git-WP/main/update.json`
+The plugin creates a ZIP backup of an existing destination before replacing it. Backups are stored in uploads/wpgc-private-backups and rollback is available in the admin screen. Deploy only trusted code. Test on staging first. Database migrations, build pipelines, zero-downtime deployment, and automatic webhook deployment are not included in 1.0.0.
 
-When the manifest version is newer than the installed plugin version, the updater adds a normal WordPress plugin update entry. WordPress downloads the branch archive and runs its native Plugin Upgrader against the existing plugin basename.
-
-To publish a future update:
-1. Create a release branch containing the new plugin code.
-2. Update the plugin header version.
-3. Update `update.json` with the new version and matching branch archive URL.
-4. Commit and push the branch.
-5. Verify the manifest and package archive before announcing the update.
-
-The updater checks metadata at most once every six hours per site. Use Dashboard > Updates > Check Again to clear the local metadata cache and check immediately.
-
-For future versions, update the manifest on the default `main` branch with the new version and the package URL of the corresponding release branch. The updater code does not need to be changed for each release.
-
-## Safety and limitations
-- The updater is an update delivery mechanism, not continuous deployment.
-- Updates are delivered only when a new version is committed and the manifest is updated.
-- WordPress core handles package installation and replacement; keep a full backup before updating production.
-- The plugin's remote diagnostics API remains read-only.
-- No live production-site integration test is claimed by this repository change. Verify on staging before production rollout.
-
-## Development
-Run PHP lint on every PHP file before merging. Test update discovery and an actual in-place update on a staging WordPress site.
+Tokens are encrypted using WordPress authentication salts. If salts change, reconnect GitHub.
