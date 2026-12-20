@@ -276,14 +276,16 @@ if (!class_exists('WPGC_Remote_Agent_050')) {
 
         private function backup_file($target, $relative) {
             if (!file_exists($target)) return 'none (new file)';
-            $dir = WP_CONTENT_DIR . '/.wpgc-backups/remote-agent';
-            if (!is_dir($dir) && !wp_mkdir_p($dir)) return new WP_Error('wpgc_backup_dir', 'Could not create backup directory.', ['status' => 500]);
-            if (!file_exists($dir . '/index.php')) file_put_contents($dir . '/index.php', "<?php // Silence is golden.\n");
-            if (!file_exists($dir . '/.htaccess')) file_put_contents($dir . '/.htaccess', "Deny from all\n");
-            $name = gmdate('Ymd-His') . '-' . substr(hash('sha256', $relative), 0, 16) . '.bak';
-            $path = $dir . '/' . $name;
+            // Keep backups outside the public WordPress document root.
+            $dir = rtrim(sys_get_temp_dir(), DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR . 'wpgc-private-' . substr(hash('sha256', ABSPATH), 0, 16);
+            if (is_link($dir)) return new WP_Error('wpgc_backup_dir', 'Unsafe backup directory.', ['status' => 500]);
+            if (!is_dir($dir) && !@mkdir($dir, 0700, true)) return new WP_Error('wpgc_backup_dir', 'Could not create private backup directory.', ['status' => 500]);
+            @chmod($dir, 0700);
+            $name = gmdate('Ymd-His') . '-' . wp_generate_password(8, false, false) . '-' . substr(hash('sha256', $relative), 0, 12) . '.bak';
+            $path = $dir . DIRECTORY_SEPARATOR . $name;
             if (!copy($target, $path)) return new WP_Error('wpgc_backup_failed', 'Backup failed; target was not changed.', ['status' => 500]);
-            return 'wp-content/.wpgc-backups/remote-agent/' . $name;
+            @chmod($path, 0600);
+            return $name;
         }
 
         private function audit($action, $target, $status, $message) {
