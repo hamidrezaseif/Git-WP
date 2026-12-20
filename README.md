@@ -14,7 +14,7 @@ WordPress plugin for editing repository files through GitHub, inspecting site di
 ## GitHub updater
 The plugin checks the public release manifest at:
 
-`https://raw.githubusercontent.com/hamidrezaseif/Git-WP/release/0.4.1-stable/update.json`
+`https://raw.githubusercontent.com/hamidrezaseif/Git-WP/main/update.json`
 
 When the manifest version is newer than the installed plugin version, the updater adds a normal WordPress plugin update entry. WordPress downloads the branch archive and runs its native Plugin Upgrader against the existing plugin basename.
 
@@ -26,6 +26,8 @@ To publish a future update:
 5. Verify the manifest and package archive before announcing the update.
 
 The updater checks metadata at most once every six hours per site. Use Dashboard > Updates > Check Again to clear the local metadata cache and check immediately.
+
+For future versions, update the manifest on the default `main` branch with the new version and the package URL of the corresponding release branch. The updater code does not need to be changed for each release.
 
 ## Safety and limitations
 - The updater is an update delivery mechanism, not continuous deployment.
