@@ -1,13 +1,15 @@
 openapi: 3.1.0
 info:
-  title: WP GitHub Connect — Karaj Kilid Executor
-  version: 1.2.0
+  title: WP GitHub Connect — WordPress Remote Management
+  version: 1.3.2
   description: >-
-    Authenticated remote management for WordPress. Use a dedicated administrator
-    account and Application Password over HTTPS. Never put credentials in prompts,
-    source files, or query strings.
+    Per-site authenticated WordPress management API. Before importing this
+    contract into a Custom GPT Action, replace YOUR-SITE.example with the
+    exact HTTPS hostname of the WordPress installation. Use a dedicated
+    administrator account and a WordPress Application Password. Never put
+    credentials in prompts, source files, or query strings.
 servers:
-  - url: https://karajkilid.ir/wp-json/wpgc/v1
+  - url: https://YOUR-SITE.example/wp-json/wpgc/v1
 security:
   - wordpressApplicationPassword: []
 components:
@@ -49,7 +51,7 @@ paths:
   /status:
     get:
       operationId: getSiteStatus
-      summary: Check WordPress connection and capabilities
+      summary: Check WordPress connection, selected repository, and capabilities
       responses:
         '200': { description: Site status }
   /plugins:
@@ -62,7 +64,6 @@ paths:
     post:
       operationId: installWordPressOrgPlugin
       summary: Install a plugin from WordPress.org
-      description: Only official WordPress.org plugin packages are accepted.
       requestBody:
         required: true
         content:
@@ -176,7 +177,7 @@ paths:
     put:
       operationId: writePluginOrThemeFile
       summary: Create or replace a plugin or theme text file
-      description: Hidden paths, traversal, and symlinks are rejected. Maximum 2 MB.
+      description: Hidden paths, traversal, and symlinks are rejected. Maximum 2 MB. Use only trusted code.
       requestBody:
         required: true
         content:
@@ -196,7 +197,7 @@ paths:
     post:
       operationId: deploySelectedGitHubBranch
       summary: Deploy the GitHub repository and branch selected in WordPress
-      description: Creates a backup before replacing the target. Requires a valid GitHub OAuth connection, ZipArchive, and writable filesystem. No database migrations or build steps are run.
+      description: Creates a backup before replacing the target. Requires a valid GitHub OAuth connection, ZipArchive, and writable filesystem. Does not run database migrations or arbitrary build scripts.
       requestBody:
         required: true
         content:
