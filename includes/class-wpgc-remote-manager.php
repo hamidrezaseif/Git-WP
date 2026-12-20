@@ -1,7 +1,7 @@
 <?php
 /**
  * Local WordPress plugin and theme management for WP GitHub Connect.
- * Version: 0.4.0
+ * Version: 0.4.1
  */
 if (!defined('ABSPATH')) { exit; }
 
@@ -40,7 +40,7 @@ final class WPGC_Remote_Manager {
         if (!function_exists('get_plugins')) require_once ABSPATH . 'wp-admin/includes/plugin.php';
         $plugins = get_plugins();
         $themes = wp_get_themes();
-        echo '<div class="wrap"><h1>WP GitHub Connect — Management 0.4.0</h1>';
+        echo '<div class="wrap"><h1>WP GitHub Connect — Management 0.4.1</h1>';
         $notice = get_transient('wpgc_manage_notice_' . get_current_user_id());
         if ($notice) {
             delete_transient('wpgc_manage_notice_' . get_current_user_id());
