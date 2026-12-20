@@ -138,7 +138,7 @@ final class WPGC_Remote_API {
                 'install_themes' => current_user_can('install_themes'),
                 'edit_plugins' => current_user_can('edit_plugins'),
             ],
-            'api_version' => '1.3.2',
+            'api_version' => '1.4.0',
         ]);
     }
 
@@ -461,5 +461,3 @@ final class WPGC_Remote_API {
         return rest_ensure_response(['success' => true, 'path' => $relative, 'deleted' => true]);
     }
 }
-
-WPGC_Remote_API::boot();
