@@ -42,7 +42,7 @@ final class WPGC_Remote_Manager {
         if (!function_exists('get_plugins')) require_once ABSPATH . 'wp-admin/includes/plugin.php';
         $plugins = get_plugins();
         $themes = wp_get_themes();
-        echo '<div class="wrap"><h1>WP GitHub Connect — Remote Management 0.4.0</h1>';
+        echo '<div class="wrap"><h1>WP GitHub Connect — Remote Management 0.4.0</h1>';\n        $notice = get_transient('wpgc_manage_notice_' . get_current_user_id());\n        if ($notice) { delete_transient('wpgc_manage_notice_' . get_current_user_id()); echo '<div class="notice notice-' . (isset($_GET['wpgc_error']) ? 'error' : 'success') . '"><p>' . esc_html($notice) . '</p></div>'; }
         echo '<p>These controls run locally on this WordPress site. Destructive actions require a confirmation phrase and are recorded in the audit log. Take a full backup before changes.</p>';
         echo '<h2>Plugins</h2><table class="widefat striped"><thead><tr><th>Plugin</th><th>Version</th><th>Status</th><th>Actions</th></tr></thead><tbody>';
         foreach ($plugins as $file => $p) {
@@ -167,94 +167,20 @@ final class WPGC_Remote_Manager {
 
     public function routes() {
         $defs = [
-            '/manage/plugins' => ['GET', 'rest_plugins'],
-            '/manage/themes' => ['GET', 'rest_themes'],
-            '/manage/plugins/action' => ['POST', 'rest_plugin_action'],
-            '/manage/themes/action' => ['POST', 'rest_theme_action'],
-            '/manage/settings' => ['GET', 'rest_settings_get'],
-            '/manage/settings' => ['POST', 'rest_settings_update'],
-            '/manage/audit' => ['GET', 'rest_audit'],
+            ['/manage/plugins', 'GET', 'rest_plugins'],
+            ['/manage/themes', 'GET', 'rest_themes'],
+            ['/manage/plugins/action', 'POST', 'rest_plugin_action'],
+            ['/manage/themes/action', 'POST', 'rest_theme_action'],
+            ['/manage/settings', 'GET', 'rest_settings_get'],
+            ['/manage/settings', 'POST', 'rest_settings_update'],
+            ['/manage/audit', 'GET', 'rest_audit'],
         ];
-        foreach ($defs as $path => $def) {
-            register_rest_route('wpgc/v1', $path, [
-                'methods' => $def[0],
-                'callback' => [$this, $def[1]],
+        foreach ($defs as $def) {
+            register_rest_route('wpgc/v1', $def[0], [
+                'methods' => $def[1],
+                'callback' => [$this, $def[2]],
                 'permission_callback' => [$this, 'remote_permission'],
             ]);
         }
     }
 
-    public function remote_permission($request) {
-        $settings = get_option('wpgc_settings', []);
-        $expected = is_array($settings) ? ($settings['remote_key_hash'] ?? '') : '';
-        $provided = (string)$request->get_header('x-wpgc-key');
-        if (!$expected || !$provided || !hash_equals($expected, hash('sha256', $provided))) {
-            return new WP_Error('wpgc_unauthorized', 'Remote API authentication required.', ['status'=>401]);
-        }
-        $ip = isset($_SERVER['REMOTE_ADDR']) ? sanitize_text_field(wp_unslash($_SERVER['REMOTE_ADDR'])) : 'unknown';
-        $key = self::RATE_PREFIX . hash('sha256', $ip);
-        $count = (int)get_transient($key);
-        if ($count >= 60) return new WP_Error('wpgc_rate_limited', 'Rate limit exceeded.', ['status'=>429]);
-        set_transient($key, $count + 1, MINUTE_IN_SECONDS);
-        return true;
-    }
-
-    private function response($data) {
-        return rest_ensure_response(['ok'=>true, 'generated_at'=>gmdate('c'), 'data'=>$data]);
-    }
-
-    public function rest_plugins() {
-        require_once ABSPATH . 'wp-admin/includes/plugin.php';
-        $items = [];
-        foreach (get_plugins() as $file=>$p) $items[] = ['file'=>$file, 'name'=>$p['Name'] ?? '', 'version'=>$p['Version'] ?? '', 'active'=>is_plugin_active($file)];
-        return $this->response($items);
-    }
-
-    public function rest_themes() {
-        $items = [];
-        foreach (wp_get_themes() as $slug=>$theme) $items[] = ['slug'=>$slug, 'name'=>$theme->get('Name'), 'version'=>$theme->get('Version'), 'active'=>$slug===get_stylesheet()];
-        return $this->response($items);
-    }
-
-    public function rest_plugin_action($request) { return $this->rest_action($request, 'plugin'); }
-    public function rest_theme_action($request) { return $this->rest_action($request, 'theme'); }
-
-    private function rest_action($request, $type) {
-        $p = $request->get_json_params();
-        $op = sanitize_key($p['operation'] ?? '');
-        $slug = sanitize_text_field($p['slug'] ?? '');
-        $confirm = sanitize_text_field($p['confirm'] ?? '');
-        $result = $this->operate($type, $op, $slug, $confirm);
-        if (is_wp_error($result)) return $result;
-        return $this->response(['operation'=>$op, 'type'=>$type, 'target'=>$slug, 'completed'=>true]);
-    }
-
-    public function rest_settings_get() {
-        $keys = ['blogname','blogdescription','timezone_string','date_format','time_format','permalink_structure'];
-        $out = [];
-        foreach ($keys as $key) $out[$key] = get_option($key);
-        return $this->response($out);
-    }
-
-    public function rest_settings_update($request) {
-        $p = $request->get_json_params();
-        $allowed = ['blogname','blogdescription','timezone_string','date_format','time_format','permalink_structure'];
-        $changed = [];
-        foreach ($allowed as $key) {
-            if (!array_key_exists($key, (array)$p)) continue;
-            $value = is_scalar($p[$key]) ? sanitize_text_field((string)$p[$key]) : '';
-            if ($key === 'timezone_string' && $value && !in_array($value, timezone_identifiers_list(), true)) return new WP_Error('wpgc_invalid_timezone', 'Invalid timezone.', ['status'=>400]);
-            update_option($key, $value);
-            $changed[] = $key;
-        }
-        if (in_array('permalink_structure', $changed, true)) flush_rewrite_rules(false);
-        $this->audit('settings_update', implode(',', $changed), 'success');
-        return $this->response(['updated'=>$changed]);
-    }
-
-    public function rest_audit() {
-        return $this->response(array_slice((array)get_option(self::AUDIT_OPTION, []), 0, 100));
-    }
-}
-
-new WPGC_Remote_Manager();
