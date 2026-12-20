@@ -12,13 +12,19 @@ Base URL:
 https://YOUR-SITE.example/wp-json/wpgc/v1
 ```
 
-All endpoints require an authenticated user with `manage_options`. Individual actions also check the corresponding WordPress capability. The API does not expose database queries, arbitrary PHP execution, WordPress core file writes, or access to uploads.
+All endpoints require an authenticated user with `manage_options`. Individual actions also check the corresponding WordPress capability. The API does not expose database queries, arbitrary PHP execution, or access to uploads. WordPress core updates are available only through the guarded `/core/update` endpoint described below.
 
 ## ChatGPT Action / Executor
 
-The repository includes a reusable OpenAPI 3.1 contract at `openapi/chatgpt-action.yaml`. Before importing it into a Custom GPT Action, replace `YOUR-SITE.example` with the target site's HTTPS hostname. Select HTTP Basic authentication and use a dedicated WordPress administrator username and Application Password. Each site must have its own Action configuration and credentials. Never paste credentials into chat or commit them to GitHub. Start with `GET /status`, `GET /plugins`, and `GET /themes` before permitting writes.
+The repository includes a reusable OpenAPI 3.1 contract at `openapi/chatgpt-action.yaml`. Before importing it into a Custom GPT Action, replace `YOUR-SITE.example` with the target site's HTTPS hostname. Select HTTP Basic authentication and use a dedicated WordPress administrator username and Application Password. Each site must have its own Action configuration and credentials. Never paste credentials into chat or commit them to GitHub. Start with `GET /status`, `GET /core`, `GET /plugins`, and `GET /themes` before permitting writes.
 
 `POST /deploy` deploys the repository and branch already selected in WP GitHub Connect settings. It validates the plugin/theme package and uses the existing backup-before-deploy path. It does not accept arbitrary repository URLs.
+
+## WordPress core updates
+
+- `GET /core` — returns the installed WordPress/PHP versions and core updates currently offered by WordPress. This is read-only and does not create a backup.
+- `POST /core/update` — updates only to an exact version returned by `GET /core`; requires `target_version` and `confirm: true`, plus the `update_core` capability. It rejects multisite and `DISALLOW_FILE_MODS` installations.
+- **Backup requirement:** Git-WP does not create or verify a full WordPress core + database backup. Before calling the update endpoint, create and verify a complete off-site files-and-database backup. The endpoint does not promise automatic rollback. After updating, verify the site and complete any database upgrade prompt in wp-admin.
 
 ## Read endpoints
 
