@@ -10,7 +10,8 @@ if (!defined('ABSPATH')) {
 }
 
 final class WPGC_MCP {
-    const PROTOCOL_VERSION = '2025-06-18';
+    const PROTOCOL_VERSION = '2026-07-28';
+    const LEGACY_VERSIONS = ['2025-11-25', '2025-06-18', '2025-03-26'];
 
     public static function boot() {
         add_action('rest_api_init', [__CLASS__, 'routes']);
@@ -24,7 +25,15 @@ final class WPGC_MCP {
         ]);
     }
 
-    private static function response($id, $result) {
+    private static function response($id, $result, $modern = false) {
+        if ($modern && is_array($result) && !isset($result['_meta'])) {
+            $result['_meta'] = [
+                'io.modelcontextprotocol/serverInfo' => [
+                    'name' => 'wp-github-connect',
+                    'version' => '1.4.0',
+                ],
+            ];
+        }
         return new WP_REST_Response([
             'jsonrpc' => '2.0',
             'id' => $id,
@@ -147,7 +156,7 @@ final class WPGC_MCP {
         return call_user_func(['WPGC_Remote_API', $method]);
     }
 
-    private static function tool_result($id, $result) {
+    private static function tool_result($id, $result, $modern = false) {
         $is_error = false;
         if (is_wp_error($result)) {
             $is_error = true;
@@ -170,25 +179,86 @@ final class WPGC_MCP {
             $is_error = true;
         }
 
-        return self::response($id, [
+        $tool_result = [
             'content' => [
                 ['type' => 'text', 'text' => $json],
             ],
             'isError' => $is_error,
-        ]);
+        ];
+        if ($modern) {
+            $tool_result['resultType'] = 'complete';
+        }
+        return self::response($id, $tool_result, $modern);
     }
 
     public static function handle($request) {
+        // Reject foreign browser Origins to mitigate DNS-rebinding attacks.
+        $origin = $request->get_header('origin');
+        if ($origin) {
+            $origin_host = strtolower((string) parse_url($origin, PHP_URL_HOST));
+            $site_host = strtolower((string) parse_url(home_url(), PHP_URL_HOST));
+            if (!$origin_host || !$site_host || !hash_equals($site_host, $origin_host)) {
+                return self::rpc_error(null, -32000, 'Origin is not allowed.', 403);
+            }
+        }
+
         $body = $request->get_json_params();
         if (!is_array($body)) {
-            return self::rpc_error(null, -32700, 'Invalid or missing JSON-RPC request.');
+            return self::rpc_error(null, -32700, 'Invalid or missing JSON-RPC request.', 400);
+        }
+        if (!isset($body['jsonrpc']) || $body['jsonrpc'] !== '2.0' || empty($body['method']) || !is_string($body['method'])) {
+            return self::rpc_error(isset($body['id']) ? $body['id'] : null, -32600, 'Invalid JSON-RPC request.', 400);
         }
 
         $id = array_key_exists('id', $body) ? $body['id'] : null;
-        $method = isset($body['method']) && is_string($body['method']) ? $body['method'] : '';
+        $method = $body['method'];
+        $params = isset($body['params']) && is_array($body['params']) ? $body['params'] : [];
+        $meta = isset($params['_meta']) && is_array($params['_meta']) ? $params['_meta'] : [];
+        $header_version = (string) $request->get_header('mcp-protocol-version');
+        $meta_version = isset($meta['io.modelcontextprotocol/protocolVersion'])
+            ? (string) $meta['io.modelcontextprotocol/protocolVersion']
+            : '';
+        $modern = $header_version === self::PROTOCOL_VERSION;
 
-        if (isset($body['jsonrpc']) && $body['jsonrpc'] !== '2.0') {
-            return self::rpc_error($id, -32600, 'jsonrpc must be 2.0.');
+        if ($method === 'server/discover') {
+            if ($header_version && $header_version !== self::PROTOCOL_VERSION) {
+                return self::rpc_error($id, -32602, 'Unsupported protocol version. Supported: ' . self::PROTOCOL_VERSION, 400);
+            }
+            return self::response($id, [
+                'resultType' => 'complete',
+                'supportedVersions' => [self::PROTOCOL_VERSION],
+                'capabilities' => ['tools' => (object) [], 'resources' => (object) []],
+                '_meta' => [
+                    'io.modelcontextprotocol/serverInfo' => [
+                        'name' => 'wp-github-connect',
+                        'version' => '1.4.0',
+                    ],
+                ],
+                'instructions' => 'Authenticated WordPress administration through WP GitHub Connect. Read status before acting. All write operations require confirm=true. Core updates require a verified off-site files-and-database backup first. Deploy uses only the repository and branch selected in WordPress settings.',
+                'ttlMs' => 30000,
+                'cacheScope' => 'private',
+            ]);
+        }
+
+        if ($modern) {
+            if ($meta_version !== self::PROTOCOL_VERSION) {
+                return self::rpc_error($id, -32600, 'MCP-Protocol-Version must match params._meta.io.modelcontextprotocol/protocolVersion.', 400);
+            }
+            $method_header = (string) $request->get_header('mcp-method');
+            if ($method_header !== $method) {
+                return self::rpc_error($id, -32600, 'Mcp-Method header must match the JSON-RPC method.', 400);
+            }
+            if ($method === 'tools/call') {
+                $name_header = (string) $request->get_header('mcp-name');
+                $body_name = isset($params['name']) ? (string) $params['name'] : '';
+                if (!$name_header || $name_header !== $body_name) {
+                    return self::rpc_error($id, -32600, 'Mcp-Name header must match params.name.', 400);
+                }
+            }
+        } elseif ($method !== 'initialize') {
+            if (!$header_version || !in_array($header_version, self::LEGACY_VERSIONS, true)) {
+                return self::rpc_error($id, -32602, 'Unsupported or missing MCP-Protocol-Version. Supported: ' . implode(', ', self::LEGACY_VERSIONS) . ', ' . self::PROTOCOL_VERSION, 400);
+            }
         }
 
         if ($method === 'notifications/initialized' || $method === 'notifications/cancelled') {
@@ -196,19 +266,15 @@ final class WPGC_MCP {
         }
 
         if ($method === 'initialize') {
-            $params = isset($body['params']) && is_array($body['params']) ? $body['params'] : [];
-            $version = !empty($params['protocolVersion']) && is_string($params['protocolVersion'])
-                ? sanitize_text_field($params['protocolVersion'])
-                : self::PROTOCOL_VERSION;
-
+            $requested = isset($params['protocolVersion']) ? (string) $params['protocolVersion'] : '2025-03-26';
+            if (!in_array($requested, self::LEGACY_VERSIONS, true)) {
+                return self::rpc_error($id, -32602, 'Unsupported legacy protocol version. Supported: ' . implode(', ', self::LEGACY_VERSIONS), 400);
+            }
             return self::response($id, [
-                'protocolVersion' => $version,
+                'protocolVersion' => $requested,
                 'capabilities' => ['tools' => ['listChanged' => false]],
-                'serverInfo' => [
-                    'name' => 'wp-github-connect',
-                    'version' => '1.4.0',
-                ],
-                'instructions' => 'Authenticated WordPress administration through WP GitHub Connect. Read status before acting. All write operations require confirm=true. Core updates require a verified off-site files-and-database backup first. Deploy uses only the repository and branch selected in WordPress settings.',
+                'serverInfo' => ['name' => 'wp-github-connect', 'version' => '1.4.0'],
+                'instructions' => 'Authenticated WordPress administration through WP GitHub Connect. All write operations require confirm=true. Core updates require a verified off-site files-and-database backup first.',
             ]);
         }
 
@@ -217,22 +283,35 @@ final class WPGC_MCP {
         }
 
         if ($method === 'tools/list') {
-            return self::response($id, ['tools' => self::tools()]);
+            $result = ['tools' => self::tools()];
+            if ($modern) {
+                $result['resultType'] = 'complete';
+                $result['ttlMs'] = 30000;
+                $result['cacheScope'] = 'private';
+            }
+            return self::response($id, $result, $modern);
         }
 
         if ($method === 'tools/call') {
-            $params = isset($body['params']) && is_array($body['params']) ? $body['params'] : [];
             $name = isset($params['name']) && is_string($params['name']) ? $params['name'] : '';
             $arguments = isset($params['arguments']) && is_array($params['arguments']) ? $params['arguments'] : [];
             if ($name === '') {
                 return self::rpc_error($id, -32602, 'A tool name is required.');
             }
+            $known = false;
+            foreach (self::tools() as $tool) {
+                if ($tool['name'] === $name) {
+                    $known = true;
+                    break;
+                }
+            }
+            if (!$known) {
+                return self::rpc_error($id, -32602, 'Unknown tool: ' . sanitize_text_field($name));
+            }
             $result = self::dispatch_tool($name, $arguments);
-            return self::tool_result($id, $result);
+            return self::tool_result($id, $result, $modern);
         }
 
-        return self::rpc_error($id, -32601, 'Method not found: ' . sanitize_text_field($method));
+        return self::rpc_error($id, -32601, 'Method not found: ' . sanitize_text_field($method), 404);
     }
 }
-
-WPGC_MCP::boot();
