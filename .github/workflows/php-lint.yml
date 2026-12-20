@@ -1,8 +1,9 @@
 name: PHP lint
 
 on:
+  workflow_dispatch:
   push:
-    branches: [ main, 'feature/**' ]
+    branches: [ main, 'feature/**', 'release/**' ]
   pull_request:
 
 jobs:
@@ -14,5 +15,5 @@ jobs:
         uses: shivammathur/setup-php@v2
         with:
           php-version: '8.2'
-      - name: Lint plugin PHP
-        run: php -l wp-github-connect/wp-github-connect.php
+      - name: Lint all plugin PHP files
+        run: find . -type f -name '*.php' -not -path './vendor/*' -print0 | xargs -0 -n1 php -l
