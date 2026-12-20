@@ -134,13 +134,15 @@ final class WPGC_Remote_API {
         $result = $GLOBALS['wpgc_v1_instance']->remote_deploy($type, $slug);
         if (is_wp_error($result)) return $result;
         if (!$result) return self::error('deploy_failed', 'Deployment did not complete.', 500);
+        $settings = get_option('wpgc_v1_settings', []);
+        if (!is_array($settings)) $settings = [];
         return rest_ensure_response([
             'success' => true,
             'type' => $type,
             'slug' => $slug,
             'backup_created' => true,
-            'repository' => sanitize_text_field((string) (get_option('wpgc_v1_settings', [])['repo'] ?? '')),
-            'branch' => sanitize_text_field((string) (get_option('wpgc_v1_settings', [])['branch'] ?? 'main')),
+            'repository' => sanitize_text_field((string) ($settings['repo'] ?? '')),
+            'branch' => sanitize_text_field((string) ($settings['branch'] ?? 'main')),
         ]);
     }
 
