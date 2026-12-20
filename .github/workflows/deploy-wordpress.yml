@@ -87,6 +87,28 @@ jobs:
             exit 1
           }
 
+      - name: Verify selected repository and branch before deployment
+        shell: bash
+        env:
+          WP_USER: ${{ secrets.WPGC_WP_USERNAME }}
+          WP_APP_PASSWORD: ${{ secrets.WPGC_WP_APP_PASSWORD }}
+          WP_API_BASE: https://karajkilid.ir/wp-json/wpgc/v1
+          EXPECTED_REPOSITORY: hamidrezaseif/Git-WP
+          EXPECTED_BRANCH: main
+        run: |
+          set -euo pipefail
+          CODE="$(curl --silent --show-error --output /tmp/wpgc-identity.json --write-out '%{http_code}' \
+            --user "$WP_USER:$WP_APP_PASSWORD" "$WP_API_BASE/status" || true)"
+          echo "WordPress identity check HTTP: $CODE"
+          cat /tmp/wpgc-identity.json || true
+          test "$CODE" = "200" || { echo "::error::Could not verify selected GitHub repository"; exit 1; }
+          jq -e --arg repo "$EXPECTED_REPOSITORY" --arg branch "$EXPECTED_BRANCH" \
+            '.connected == true and .repository == $repo and .branch == $branch' \
+            /tmp/wpgc-identity.json >/dev/null || {
+              echo "::error::Deployment blocked: WordPress is not configured for the expected repository and branch."
+              exit 1
+            }
+
       - name: Invalidate PHP opcode cache for the updated deployer
         shell: bash
         env:
