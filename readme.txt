@@ -1,4 +1,4 @@
-# WP GitHub Connect 0.3.0
+# WP GitHub Connect 0.3.1
 
 WordPress admin plugin with the original 0.2 repository editor and local file editor, plus an authenticated, read-only REST API for remote site diagnostics.
 
@@ -19,18 +19,18 @@ All endpoints are read-only and require the API key. No credentials, database ro
 ## Installation and requirements
 - WordPress 6.2+
 - PHP 7.4+
-- Upload the ZIP generated from this repository or package the `wp-github-connect` directory.
+- Upload the dedicated release ZIP. The archive contains a single plugin entry file at the plugin folder root.
 
 ## Security and limitations
 - Use a unique random API key (32+ characters); never paste it into chat or commit it to Git.
 - Rotate the key by entering a new one in the plugin settings. Clear the field to retain the current key.
-- Remote API is diagnostic/read-only in 0.3.0. It does not activate, deactivate, install, delete, update plugins/themes, edit remote files, or restore backups.
+- Remote API is diagnostic/read-only in 0.3.1. It does not activate, deactivate, install, delete, update plugins/themes, edit remote files, or restore backups.
 - Existing local file editor creates per-file backups, not full-site backups.
 - API access is protected by a shared secret over HTTPS. Restrict access at the hosting/WAF layer where possible.
 - PHP syntax and production integration testing have not yet been performed. Test on staging and back up the site before installation.
 
 ## Changelog
-### 0.3.0
+### 0.3.1
 - Added authenticated read-only REST API.
 - Added site, health, plugin, theme and cron diagnostic endpoints.
 - API key stored as SHA-256 hash; endpoints require X-WPGC-Key.
