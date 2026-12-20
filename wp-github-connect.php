@@ -14,7 +14,7 @@ if (!defined('ABSPATH')) exit;
 final class WPGC_V1 {
  const OPT='wpgc_v1_settings', PAGE='wp-github-connect', MAX_FILE=1048576, MAX_ZIP=52428800;
  function __construct(){
-  add_action('admin_menu',[$this,'menu']); add_action('admin_init',[$this,'oauth_callback']); add_action('admin_head',[$this,'styles']);
+  add_action('admin_menu',[$this,'menu']); add_action('admin_init',[$this,'oauth_callback']); add_action('admin_init',[$this,'maybe_start_oauth'],1); add_action('admin_head',[$this,'styles']);
   foreach(['save_settings','connect','disconnect','save_file','create_file','delete_file','deploy','rollback'] as $a) add_action('admin_post_wpgc_'.$a,[$this,$a]);
  }
  private function s(){return wp_parse_args(get_option(self::OPT,[]),['client_id'=>'','client_secret'=>'','token'=>'','repo'=>'','branch'=>'main','last_deploy'=>'']);}
@@ -56,19 +56,27 @@ final class WPGC_V1 {
   if($repo&&!preg_match('~^[\w.-]+/[\w.-]+$~',$repo))wp_die('Repository must be owner/name.');
   $p=['client_id'=>$id,'repo'=>$repo,'branch'=>$branch?:'main'];if($secret!=='')$p['client_secret']=$this->enc($secret);$this->patch($p);wp_safe_redirect($this->url(['saved'=>1]));exit;
  }
- function connect(){
-  $this->verify('connect');
+ function maybe_start_oauth(){
+  if(!is_admin()||($_GET['page']??'')!==self::PAGE||!isset($_GET['wpgc_start_oauth']))return;
+  $this->ok();
+  check_admin_referer('wpgc_start_oauth');
+  $this->start_oauth();
+ }
+ private function start_oauth(){
   $s=$this->s();
   $secret=$this->dec($s['client_secret']);
-  if(!$s['client_id']||!$secret)wp_die('OAuth credentials are missing or the saved Client Secret cannot be decrypted. Save the Client ID and Client Secret again.');
-  if(headers_sent($file,$line))wp_die('GitHub redirect could not start because PHP output was already sent in '.$file.' on line '.$line.'. Check PHP warnings or output from another plugin/theme.');
+  if(!$s['client_id']||!$secret)wp_die('OAuth credentials are missing or the saved Client Secret cannot be decrypted. Return to settings, save the Client ID and Client Secret again, then retry.');
   $state=wp_generate_password(40,false,false);
   set_transient('wpgc_state_'.get_current_user_id(),$state,10*MINUTE_IN_SECONDS);
   $authorize_url=add_query_arg(['client_id'=>$s['client_id'],'redirect_uri'=>$this->callback(),'scope'=>'repo read:user','state'=>$state],'https://github.com/login/oauth/authorize');
   nocache_headers();
-  $redirected=wp_redirect($authorize_url,302,'WP GitHub Connect');
-  if(!$redirected)wp_die('WordPress blocked the GitHub authorization redirect. Check redirect-related security plugins or filters.');
+  if(headers_sent($file,$line))wp_die('OAuth redirect blocked: output was sent by '.$file.' on line '.$line.'.');
+  if(!wp_redirect($authorize_url,302,'WP GitHub Connect'))wp_die('WordPress blocked the GitHub authorization redirect. Check security or redirect plugins.');
   exit;
+ }
+ function connect(){
+  $this->verify('connect');
+  $this->start_oauth();
  }
  private function callback(){return admin_url('admin.php?page='.self::PAGE.'&oauth=callback');}
  function oauth_callback(){
@@ -130,7 +138,7 @@ final class WPGC_V1 {
   foreach(['saved'=>'Settings saved.','connected'=>'GitHub connected.','disconnected'=>'GitHub disconnected.','updated'=>'File committed.','created'=>'File created.','deleted'=>'File deleted.','deployed'=>'Deployment completed.','rolledback'=>'Backup restored.'] as $k=>$v)if(isset($_GET[$k]))$this->msg($v);
   echo '<section class="wpgc-card"><h2>1. GitHub connection</h2><p class="wpgc-muted">Register a GitHub OAuth App. Use this callback URL in your OAuth App settings:</p><code>'.esc_html($this->callback()).'</code>';
   $this->form('save_settings');echo '<table class="form-table"><tr><th>OAuth Client ID</th><td><input class="regular-text" name="client_id" value="'.esc_attr($s['client_id']).'"></td></tr><tr><th>OAuth Client Secret</th><td><input class="regular-text" type="password" name="client_secret" placeholder="'.($s['client_secret']?'Saved; enter to replace':'Client Secret').'"></td></tr><tr><th>Repository</th><td><input class="regular-text" name="repo" value="'.esc_attr($s['repo']).'" placeholder="owner/repository"></td></tr><tr><th>Branch</th><td><input class="regular-text" name="branch" value="'.esc_attr($s['branch']).'"></td></tr></table>';submit_button('Save settings');echo '</form></section>';
-  if(!$this->token()){echo '<section class="wpgc-card"><h2>Connection status</h2><p class="wpgc-muted">Your GitHub account is not connected. First save the OAuth Client ID and Client Secret, then click “Authorize GitHub” below. Saving credentials alone does not complete OAuth authorization.</p>';$this->form('connect');submit_button('Authorize GitHub','primary');echo '</form></section></div>';return;}
+  if(!$this->token()){$authorize_link=wp_nonce_url($this->url(['wpgc_start_oauth'=>1]),'wpgc_start_oauth');echo '<section class="wpgc-card"><h2>Connection status</h2><p class="wpgc-muted">Your GitHub account is not connected. First save the OAuth Client ID and Client Secret, then click “Authorize GitHub” below.</p><p><a class="button button-primary" href="'.esc_url($authorize_link).'">Authorize GitHub</a></p><p class="description">This uses a direct, nonce-protected navigation instead of a form submission.</p></section></div>';return;}
   $user=$this->api('GET','/user');if(is_wp_error($user)){$this->msg('A token is saved, but GitHub could not verify the connection: '.$user->get_error_message(),'error');echo '<section class="wpgc-card"><strong>Connection needs attention</strong><p>Reconnect to GitHub to restore access.</p>';$this->form('connect');submit_button('Reconnect to GitHub','primary');echo '</form></section>'; }else{echo '<section class="wpgc-status"><img class="wpgc-avatar" src="'.esc_url($user['avatar_url']??''). '" alt=""><div class="wpgc-status-main"><div class="wpgc-status-title"><span class="wpgc-live"></span>Connected to GitHub</div><div class="wpgc-status-sub">Signed in as <strong>@'.esc_html($user['login']).'</strong>'.(!empty($user['name'])?' · '.esc_html($user['name']):'').'</div></div><span class="wpgc-pill">● Active</span></section>';$this->form('disconnect');submit_button('Disconnect account','secondary');echo '</form>';}
   $repos=$this->api('GET','/user/repos?per_page=100&sort=updated&affiliation=owner,collaborator,organization_member');if(is_wp_error($repos))$this->msg($repos->get_error_message(),'error');else{echo '<section class="wpgc-card"><h2>2. Repository workspace</h2><form method="get"><input type="hidden" name="page" value="'.self::PAGE.'"><select name="repo">';foreach($repos as $r)echo '<option value="'.esc_attr($r['full_name']).'"'.selected($s['repo'],$r['full_name'],false).'>'.esc_html($r['full_name'].(!empty($r['private'])?' (private)':'')).'</option>';echo '</select> Branch <input name="branch" value="'.esc_attr($s['branch']).'" size="10"> Folder <input name="path" value="'.esc_attr(sanitize_text_field(wp_unslash($_GET['path']??''))).'" placeholder="root">';submit_button('Open repository','primary','submit',false);echo '</form>';}
   $repo=$s['repo'];$folder=sanitize_text_field(wp_unslash($_GET['path']??''));if($repo&&($rp=$this->rp())){$list=$this->api('GET',$rp.'/contents'.($folder?'/'.$this->ep($folder):'').'?ref='.rawurlencode($s['branch']));if(is_wp_error($list))$this->msg($list->get_error_message(),'error');elseif(is_array($list)){echo '<table class="widefat striped"><tr><th>File / Folder</th><th>Action</th></tr>';foreach($list as $x){echo '<tr><td>'.esc_html($x['name']).'</td><td>'.($x['type']==='dir'?'<a href="'.esc_url($this->url(['path'=>$x['path']])).'">Open</a>':'<a href="'.esc_url($this->url(['edit'=>$x['path']])).'">Read / Edit</a>').'</td></tr>';}echo '</table>';}
