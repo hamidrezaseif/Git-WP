@@ -45,6 +45,50 @@ jobs:
             exit 1
           }
 
+      - name: Bootstrap the installed plugin deployer
+        shell: bash
+        env:
+          WP_USER: ${{ secrets.WPGC_WP_USERNAME }}
+          WP_APP_PASSWORD: ${{ secrets.WPGC_WP_APP_PASSWORD }}
+          WP_API_BASE: https://karajkilid.ir/wp-json/wpgc/v1
+        run: |
+          set -euo pipefail
+          RAW_URL="https://raw.githubusercontent.com/hamidrezaseif/Git-WP/${GITHUB_SHA}/wp-github-connect.php"
+          curl --silent --show-error --fail --location "$RAW_URL" --output /tmp/wp-github-connect.php
+
+          curl --silent --show-error --fail \
+            --user "$WP_USER:$WP_APP_PASSWORD" \
+            --get --data-urlencode "area=plugins" \
+            --data-urlencode "path=wp-github-connect/wp-github-connect.php" \
+            "$WP_API_BASE/files" --output /tmp/wpgc-original.json
+          jq -e '.content | type == "string"' /tmp/wpgc-original.json >/dev/null
+
+          BACKUP_PATH="wp-github-connect/wp-github-connect.php.predeploy-${GITHUB_SHA:0:8}.bak"
+          jq -n --arg area "plugins" --arg path "$BACKUP_PATH" \
+            --rawfile content <(jq -r '.content' /tmp/wpgc-original.json) \
+            '{area:$area,path:$path,content:$content}' > /tmp/wpgc-backup.json
+          CODE="$(curl --silent --show-error --output /tmp/wpgc-backup-response.json --write-out '%{http_code}' \
+            --user "$WP_USER:$WP_APP_PASSWORD" --header "Content-Type: application/json" \
+            --request PUT --data-binary @/tmp/wpgc-backup.json "$WP_API_BASE/files" || true)"
+          test "$CODE" = "200" && jq -e '.success == true' /tmp/wpgc-backup-response.json >/dev/null || {
+            cat /tmp/wpgc-backup-response.json || true
+            echo "::error::Could not create a pre-deploy copy of the installed plugin file"
+            exit 1
+          }
+
+          jq -n --arg area "plugins" --arg path "wp-github-connect/wp-github-connect.php" \
+            --rawfile content /tmp/wp-github-connect.php \
+            '{area:$area,path:$path,content:$content}' > /tmp/wpgc-bootstrap.json
+          CODE="$(curl --silent --show-error --output /tmp/wpgc-bootstrap-response.json --write-out '%{http_code}' \
+            --user "$WP_USER:$WP_APP_PASSWORD" --header "Content-Type: application/json" \
+            --request PUT --data-binary @/tmp/wpgc-bootstrap.json "$WP_API_BASE/files" || true)"
+          echo "WordPress bootstrap file-write HTTP: $CODE"
+          cat /tmp/wpgc-bootstrap-response.json || true
+          test "$CODE" = "200" && jq -e '.success == true' /tmp/wpgc-bootstrap-response.json >/dev/null || {
+            echo "::error::Could not update the installed deployment runner"
+            exit 1
+          }
+
       - name: Deploy selected GitHub repository and branch
         shell: bash
         env:
