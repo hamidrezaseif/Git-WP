@@ -1,6 +1,6 @@
 {
   "version": "1.1.0",
-  "package": "https://github.com/hamidrezaseif/Git-WP/archive/refs/heads/feature/wordpress-remote-management-api.zip",
+  "package": "https://github.com/hamidrezaseif/Git-WP/archive/refs/heads/release/1.0.0-github-deploy.zip",
   "url": "https://github.com/hamidrezaseif/Git-WP",
   "requires": "6.2",
   "requires_php": "7.4",
