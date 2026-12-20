@@ -2,6 +2,8 @@ const SITE_BASE = "https://karajkilid.ir/wp-json/wpgc/v1/remote";
 
 const TOOLS = [
   { name: "site_status", description: "Read the live WordPress Remote Agent status and connectivity.", inputSchema: { type: "object", properties: {}, additionalProperties: false } },
+  { name: "site_diagnostics", description: "Read WordPress diagnostics. Select site, health, or cron.", inputSchema: { type: "object", properties: { kind: { type: "string", enum: ["site","health","cron"] } }, required: ["kind"], additionalProperties: false } },
+  { name: "site_inventory", description: "Read installed plugin inventory, theme inventory, or the remote management audit log.", inputSchema: { type: "object", properties: { kind: { type: "string", enum: ["plugins","themes","audit"] } }, required: ["kind"], additionalProperties: false } },
   { name: "plugin_action", description: "Install, activate, deactivate, update, or delete a WordPress.org plugin. For install, slug is the WordPress.org slug; for other actions use the plugin basename, e.g. hello-dolly/hello.php.", inputSchema: { type: "object", properties: { action: { type: "string", enum: ["plugin_install","plugin_activate","plugin_deactivate","plugin_update","plugin_delete"] }, slug: { type: "string" } }, required: ["action","slug"], additionalProperties: false } },
   { name: "theme_action", description: "Install, activate, update, or delete a WordPress.org theme. For install use its WordPress.org slug; otherwise use the theme stylesheet slug.", inputSchema: { type: "object", properties: { action: { type: "string", enum: ["theme_install","theme_activate","theme_update","theme_delete"] }, slug: { type: "string" } }, required: ["action","slug"], additionalProperties: false } },
   { name: "write_site_file", description: "Create or update a text file under wp-content/plugins/ or wp-content/themes/. Existing files are backed up before replacement. Use expected_sha256 when editing an existing file to prevent overwriting concurrent changes. Never use this to alter WordPress core or configuration files.", inputSchema: { type: "object", properties: { path: { type: "string" }, content: { type: "string" }, expected_sha256: { type: "string" } }, required: ["path","content"], additionalProperties: false } }
@@ -42,6 +44,16 @@ async function wpRequest(env, endpoint, method="GET", body) {
 }
 async function callTool(env, name, args) {
   if (name === "site_status") return await wpRequest(env, "/status");
+  if (name === "site_diagnostics") {
+    const paths = {site:"/site",health:"/health",cron:"/cron"};
+    if (!paths[args.kind]) throw new Error("Invalid diagnostics kind.");
+    return await wpRequest(env, paths[args.kind]);
+  }
+  if (name === "site_inventory") {
+    const paths = {plugins:"/manage/plugins",themes:"/manage/themes",audit:"/manage/audit"};
+    if (!paths[args.kind]) throw new Error("Invalid inventory kind.");
+    return await wpRequest(env, paths[args.kind]);
+  }
   if (name === "plugin_action" || name === "theme_action") {
     const allowed = name === "plugin_action"
       ? ["plugin_install","plugin_activate","plugin_deactivate","plugin_update","plugin_delete"]
@@ -60,6 +72,10 @@ async function callTool(env, name, args) {
   throw new Error("Unknown tool.");
 }
 async function handle(request, env) {
+  const url = new URL(request.url);
+  if (request.method === "GET" && url.pathname === "/health") {
+    return json({ok:true,service:"wpgc-mcp-bridge",version:"0.1.0",configured:{mcp_auth:!!env.MCP_BEARER_TOKEN,wordpress_remote_key:!!env.WPGC_REMOTE_KEY}});
+  }
   if (request.method === "OPTIONS") return new Response(null, {status:204, headers: {"access-control-allow-origin":"*", "access-control-allow-methods":"POST, OPTIONS", "access-control-allow-headers":"authorization, content-type, mcp-session-id, mcp-protocol-version"}});
   if (request.method !== "POST") return json({error:"Use MCP Streamable HTTP POST."},405,{"allow":"POST, OPTIONS"});
   const auth = request.headers.get("authorization") || "";
