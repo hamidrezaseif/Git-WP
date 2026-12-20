@@ -2,7 +2,7 @@
 /**
  * Plugin Name: WP GitHub Connect
  * Description: GitHub OAuth, repository file management, and WordPress plugin/theme deployment with backups and rollback.
- * Version: 1.1.2
+ * Version: 1.2.0
  * Requires at least: 6.2
  * Requires PHP: 7.4
  * Author: Hamidreza Seif
@@ -128,6 +128,7 @@ final class WPGC_V1 {
   if(!@rename($stage,$target)){if(file_exists($old))@rename($old,$target);$this->rm($stage);$this->rm($work);return new WP_Error('swap','Deploy failed; old version restored.');}
   $this->rm($old);$this->rm($work);$hist=(array)get_option('wpgc_history',[]);array_unshift($hist,['backup'=>$b,'target'=>$target,'type'=>$type,'slug'=>$slug,'repo'=>$s['repo'],'branch'=>$s['branch'],'time'=>time()]);update_option('wpgc_history',array_slice($hist,0,10),false);$this->patch(['last_deploy'=>current_time('mysql')]);return true;
  }
+ public function remote_deploy($type,$slug){ return $this->deploy_repo(sanitize_key($type),sanitize_text_field($slug)); }
  function deploy(){$this->verify('deploy');$type=sanitize_key(wp_unslash($_POST['type']??''));$slug=sanitize_title(wp_unslash($_POST['slug']??''));$r=$this->deploy_repo($type,$slug);if(is_wp_error($r))wp_die(esc_html($r->get_error_message()));wp_safe_redirect($this->url(['deployed'=>1]));exit;}
  function rollback(){
   $this->verify('rollback');$i=absint($_POST['i']??99);$h=(array)get_option('wpgc_history',[]);if(!isset($h[$i]))wp_die('Backup not found.');$e=$h[$i];$base=$e['type']==='plugin'?WP_PLUGIN_DIR:get_theme_root();if(strpos($e['target'],trailingslashit(realpath($base)))!==0||!is_file($e['backup']))wp_die('Invalid backup target.');
@@ -150,7 +151,7 @@ final class WPGC_V1 {
   echo '</section><p class="description">Admin-only controls. Tokens are encrypted with WordPress salts. Deploy requires PHP ZipArchive and writable plugin/theme directories. Use staging first; database migrations and build pipelines are not included.</p></div>';
  }
 }
-new WPGC_V1();
+$GLOBALS['wpgc_v1_instance'] = new WPGC_V1();
 
 // Authenticated remote management API (WordPress REST API + Application Passwords).
 require_once plugin_dir_path(__FILE__) . 'includes/class-wpgc-remote-api.php';
