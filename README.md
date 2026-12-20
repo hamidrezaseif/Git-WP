@@ -4,29 +4,52 @@ WordPress plugin for GitHub-backed code editing, site diagnostics, plugin/theme 
 
 ## Version 0.5.0
 
-### New Remote Agent
+### WordPress Remote Agent
+- Authenticated remote status, diagnostics, plugin/theme inventory and audit log.
+- Remote installation, activation, deactivation, update and deletion of WordPress.org plugins.
+- Remote installation, activation, update and deletion of WordPress.org themes.
+- Backup-first text-file writes restricted to `wp-content/plugins/` and `wp-content/themes/`.
+- SHA-256 optimistic concurrency check for existing files.
+- HTTPS enforcement, five-minute timestamp validation, one-time nonce replay protection and a 30 requests/minute rate limit.
 
-- `GET /wp-json/wpgc/v1/remote/status`: runtime and filesystem capability information.
-- `POST /wp-json/wpgc/v1/remote/execute`: allowlisted plugin/theme install, update, activate, deactivate, and delete operations.
-- `POST /wp-json/wpgc/v1/remote/file`: backup-first writes limited to `wp-content/plugins/` and `wp-content/themes/`.
+### Cloudflare MCP Bridge
+The `bridge/worker.js` directory contains a stateless Streamable HTTP MCP bridge designed for Cloudflare Workers. It exposes tools for site status/diagnostics, inventory, plugin/theme actions and guarded file writes. Configure these Worker secrets before use:
+- `MCP_BEARER_TOKEN`: a long random token required by MCP clients.
+- `WPGC_REMOTE_KEY`: must exactly match the Remote API key configured in WP GitHub Connect settings.
 
-All Remote Agent calls require HTTPS, `X-WPGC-Key`, a Unix timestamp in `X-WPGC-Timestamp`, and a unique one-time `X-WPGC-Nonce`. Requests expire after five minutes and are limited to 30 per minute per key.
+The bridge connects only to `https://karajkilid.ir/wp-json/wpgc/v1/remote`. Do not deploy it for another WordPress site without changing the source and reviewing the security model.
 
-Remote plugin/theme installation is limited to WordPress.org slugs. File writes are limited to 1 MB and are protected by a backup plus optional SHA-256 optimistic concurrency check. The agent deliberately exposes no shell execution, PHP eval, arbitrary URL fetch, or WordPress core/config file writes.
+## Remote Agent API
 
-### Existing features
-- GitHub repository text editor
-- Local WordPress text editor with backups
-- Read-only diagnostics and inventory
-- Native WordPress update checker
-- Local plugin/theme manager and audit log
+Base path: `/wp-json/wpgc/v1`
 
-## Important limitations
-This is a first remote-control layer, not a complete CI/CD platform. It does not yet provide automatic deployment from arbitrary GitHub repositories, database migrations, full-site snapshots, or guaranteed automatic rollback. Live production integration testing has not been performed. Test on staging with independent backups before production use.
+- `GET /remote/status`
+- `POST /remote/execute`
+- `POST /remote/file`
 
-## Release process
-1. Create a release branch.
-2. Update the plugin header and documentation.
-3. Run PHP lint and staging integration tests.
-4. Update the default-branch `update.json` manifest to point at the tested release package.
-5. Publish the release.
+Every WordPress API call requires HTTPS and headers `X-WPGC-Key`, `X-WPGC-Timestamp` (Unix time), and a unique `X-WPGC-Nonce` (20–100 URL-safe characters). Timestamps expire after five minutes; nonces are single-use; requests are limited to 30 per minute per key.
+
+Remote plugin/theme installation is limited to WordPress.org slugs. Remote file writes accept paths only under `wp-content/plugins/` or `wp-content/themes/`, up to 1 MB. Existing files are backed up outside the public web root. Supplying `expected_sha256` prevents overwriting a file that changed since it was read.
+
+## Security and limitations
+
+- Never commit or share the GitHub token, WordPress Remote API key, or MCP bearer token.
+- The MCP bridge must be protected by `MCP_BEARER_TOKEN`; it must not be deployed without authentication.
+- No shell execution, PHP eval, arbitrary URL fetching, WordPress core writes, `wp-config.php` writes, or arbitrary filesystem path writes are exposed.
+- Remote file writes can introduce executable PHP. Use staging and independent backups before production deployment.
+- This is not yet a complete CI/CD system: no full-site snapshot, database migration runner, zero-downtime deployment or guaranteed automatic full-site rollback.
+- PHP lint success does not replace live WordPress integration tests. Test on staging before production rollout.
+
+## Installation
+1. Take a complete files-and-database backup.
+2. Upload or update the plugin ZIP and activate WP GitHub Connect.
+3. Configure GitHub token, repository and branch.
+4. Configure a unique Remote API key (at least 32 characters). The raw key is not recoverable after saving.
+5. For the Cloudflare MCP bridge, deploy `bridge/worker.js` and add the two secrets above in Cloudflare Workers settings.
+
+## Changelog
+
+= 0.5.0 =
+* Added authenticated Remote Agent endpoints for status, plugin/theme actions and backup-first file writes.
+* Added timestamp and nonce checks, HTTPS enforcement and rate limiting.
+* Added Cloudflare Streamable HTTP MCP bridge source.
