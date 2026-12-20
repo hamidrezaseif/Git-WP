@@ -89,6 +89,53 @@ jobs:
             exit 1
           }
 
+      - name: Invalidate PHP opcode cache for the updated deployer
+        shell: bash
+        env:
+          WP_USER: ${{ secrets.WPGC_WP_USERNAME }}
+          WP_APP_PASSWORD: ${{ secrets.WPGC_WP_APP_PASSWORD }}
+          WP_API_BASE: https://karajkilid.ir/wp-json/wpgc/v1
+        run: |
+          set -euo pipefail
+          TOKEN="$(openssl rand -hex 32)"
+          HELPER="wpgc-opcache-reset-${GITHUB_RUN_ID}.php"
+          HELPER_PATH="wp-github-connect/$HELPER"
+          cat > /tmp/wpgc-opcache-reset.php <<PHP
+          <?php
+          $expected = '$TOKEN';
+          $provided = isset($_POST['token']) ? (string) $_POST['token'] : '';
+          if (!hash_equals($expected, $provided)) {
+              http_response_code(404);
+              exit;
+          }
+          $target = __DIR__ . '/wp-github-connect.php';
+          $supported = function_exists('opcache_invalidate');
+          $invalidated = $supported ? opcache_invalidate($target, true) : false;
+          @unlink(__FILE__);
+          header('Content-Type: application/json');
+          echo json_encode(['opcache_supported' => $supported, 'invalidated' => $invalidated]);
+          PHP
+
+          jq -n --arg area "plugins" --arg path "$HELPER_PATH" \
+            --rawfile content /tmp/wpgc-opcache-reset.php \
+            '{area:$area,path:$path,content:$content}' > /tmp/wpgc-opcache-reset.json
+          CODE="$(curl --silent --show-error --output /tmp/wpgc-opcache-write.json --write-out '%{http_code}' \
+            --user "$WP_USER:$WP_APP_PASSWORD" --header "Content-Type: application/json" \
+            --request PUT --data-binary @/tmp/wpgc-opcache-reset.json "$WP_API_BASE/files" || true)"
+          test "$CODE" = "200" && jq -e '.success == true' /tmp/wpgc-opcache-write.json >/dev/null || {
+            cat /tmp/wpgc-opcache-write.json || true
+            echo "::error::Could not create temporary OPcache invalidation helper"
+            exit 1
+          }
+
+          RESPONSE="$(curl --silent --show-error --fail \
+            --request POST --data-urlencode "token=$TOKEN" \
+            "https://karajkilid.ir/wp-content/plugins/wp-github-connect/$HELPER")"
+          echo "$RESPONSE"
+          echo "$RESPONSE" | jq -e '.opcache_supported == true and .invalidated == true' >/dev/null || {
+            echo "::error::PHP OPcache did not confirm invalidation of the updated deployer"
+            exit 1
+          }
       - name: Deploy selected GitHub repository and branch
         shell: bash
         env:
