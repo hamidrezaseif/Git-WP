@@ -1,6 +1,6 @@
 # Remote WordPress Management API
 
-WP GitHub Connect 1.2.0 adds a small authenticated REST API for remote site administration.
+WP GitHub Connect 1.4.0 provides an authenticated REST API and a stateless MCP bridge for remote WordPress administration.
 
 ## Authentication
 
@@ -35,7 +35,9 @@ For a compatible ChatGPT client, add a custom MCP server using the endpoint abov
 
 Before enabling write tools on production, deploy this plugin version to a staging site, test `server/discover`, `tools/list`, and read-only tools, then test writes against disposable plugins/themes. This repository change does not itself install or activate the plugin on any live site.
 
-## ChatGPT Action / Executor
+## ChatGPT Action / Executor (legacy integration)
+
+This OpenAPI contract remains available for accounts that still support Custom GPT Actions. GPT Builder availability is controlled by the ChatGPT account/workspace and is not changed by installing this plugin. For compatible MCP clients, prefer the direct MCP endpoint documented above.
 
 The repository includes a reusable OpenAPI 3.1 contract at `openapi/chatgpt-action.yaml`. Before importing it into a Custom GPT Action, replace `YOUR-SITE.example` with the target site's HTTPS hostname. Select HTTP Basic authentication and use a dedicated WordPress administrator username and Application Password. Each site must have its own Action configuration and credentials. Never paste credentials into chat or commit them to GitHub. Start with `GET /status`, `GET /core`, `GET /plugins`, and `GET /themes` before permitting writes.
 
