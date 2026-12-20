@@ -69,6 +69,22 @@ final class WPGC_MCP {
         ];
     }
 
+    private static function rate_limit() {
+        $user_id = get_current_user_id();
+        $key = 'wpgc_mcp_rate_' . (int) $user_id;
+        $count = (int) get_transient($key);
+        if ($count >= 60) {
+            return new WP_Error('rate_limited', 'MCP rate limit exceeded. Try again in one minute.', ['status' => 429]);
+        }
+        set_transient($key, $count + 1, MINUTE_IN_SECONDS);
+        return true;
+    }
+
+    private static function audit_tool($name) {
+        // Log the operation name and actor only; never log file contents or arguments.
+        error_log(sprintf('[WP GitHub Connect MCP] user=%d tool=%s time=%s', get_current_user_id(), sanitize_key($name), gmdate('c')));
+    }
+
     private static function tool($name, $description, $properties, $required, $read_only, $destructive = false, $open_world = false) {
         return [
             'name' => $name,
@@ -221,8 +237,9 @@ final class WPGC_MCP {
         $modern = $header_version === self::PROTOCOL_VERSION;
 
         if ($method === 'server/discover') {
-            if ($header_version && $header_version !== self::PROTOCOL_VERSION) {
-                return self::rpc_error($id, -32602, 'Unsupported protocol version. Supported: ' . self::PROTOCOL_VERSION, 400);
+            $method_header = (string) $request->get_header('mcp-method');
+            if ($header_version !== self::PROTOCOL_VERSION || $meta_version !== self::PROTOCOL_VERSION || $method_header !== $method) {
+                return self::rpc_error($id, -32602, 'server/discover requires matching MCP-Protocol-Version, _meta protocolVersion, and Mcp-Method headers.', 400);
             }
             return self::response($id, [
                 'resultType' => 'complete',
@@ -308,6 +325,11 @@ final class WPGC_MCP {
             if (!$known) {
                 return self::rpc_error($id, -32602, 'Unknown tool: ' . sanitize_text_field($name));
             }
+            $limited = self::rate_limit();
+            if (is_wp_error($limited)) {
+                return self::tool_result($id, $limited, $modern);
+            }
+            self::audit_tool($name);
             $result = self::dispatch_tool($name, $arguments);
             return self::tool_result($id, $result, $modern);
         }
