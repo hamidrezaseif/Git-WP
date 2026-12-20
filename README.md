@@ -2,13 +2,18 @@
 
 **A self-hosted WordPress plugin for connecting a WordPress site to its owner's GitHub account and managing deployments from the WordPress dashboard.**
 
-Each site administrator configures their own GitHub OAuth App and authorizes their own GitHub account. The plugin has no dependency on ChatGPT, Custom GPT Actions, OpenAPI, GitHub Actions deployment workflows, or an external relay server.
+Each site administrator configures their own GitHub OAuth App and authorizes their own GitHub account. The plugin does not require an external relay server or GitHub Actions deployment workflow. It optionally exposes a native, authenticated MCP endpoint so compatible AI clients can invoke the same WordPress management API.
 
 - **Repository:** https://github.com/hamidrezaseif/Git-WP
 - **License:** GPL-2.0-or-later
 - **Requirements:** WordPress 6.2+, PHP 7.4+, PHP ZipArchive, HTTPS, and writable plugin/theme directories.
+- **MCP endpoint:** `https://YOUR-SITE.example/wp-json/wpgc/v1/mcp` (HTTP Basic with a WordPress Application Password).
 
 > **Production warning:** This plugin can modify WordPress code and files. Connect only repositories you trust. Keep a complete site backup and test on staging before deployment.
+
+## Remote AI / MCP access
+
+Version 1.4.0 exposes a stateless Streamable HTTP MCP endpoint directly from WordPress. Compatible MCP clients can discover tools and call site status, plugin/theme management, GitHub deployment, and managed-file operations without a separate relay service. All write tools require explicit `confirm: true`; WordPress capabilities are checked server-side. Core updates require a verified off-site backup. See [REMOTE-API.md](REMOTE-API.md) for setup, supported protocol versions, limitations, and security notes. ChatGPT account/workspace eligibility for custom MCP connections is separate from the plugin and cannot be changed by this repository.
 
 ## Architecture
 
@@ -18,6 +23,8 @@ GitHub account / repository
 WP GitHub Connect (inside WordPress)
           ↕ WordPress core APIs + local filesystem
 WordPress site
+          ↕ Authenticated WordPress REST API / MCP endpoint
+ChatGPT or another compatible MCP client (optional)
 ```
 
 All WordPress-side operations execute on the WordPress installation itself. GitHub is used as the remote source and version-control service. No AI service or third-party deployment server is part of this architecture.
