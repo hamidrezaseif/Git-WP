@@ -13,9 +13,13 @@ WordPress plugin for GitHub-backed code editing, site diagnostics, plugin/theme 
 - HTTPS enforcement, five-minute timestamp validation, one-time nonce replay protection and a 30 requests/minute rate limit.
 
 ### Cloudflare MCP Bridge
-The `bridge/worker.js` directory contains a stateless Streamable HTTP MCP bridge designed for Cloudflare Workers. It exposes tools for site status/diagnostics, inventory, plugin/theme actions and guarded file writes. Configure these Worker secrets before use:
-- `MCP_BEARER_TOKEN`: a long random token required by MCP clients.
+The `bridge/worker.js` directory contains a stateless Streamable HTTP MCP bridge deployed at `https://wpgc-mcp-bridge.hamidrezaseif.workers.dev/mcp`. It exposes tools for site status/diagnostics, inventory, plugin/theme actions and guarded file writes.
+
+The deployed Worker currently has no secrets configured and therefore rejects MCP calls. Before using a client that supports static Bearer authentication, add these Worker secrets in Cloudflare:
+- `MCP_BEARER_TOKEN`: a long random token required by the MCP client.
 - `WPGC_REMOTE_KEY`: must exactly match the Remote API key configured in WP GitHub Connect settings.
+
+Important compatibility note: ChatGPT's custom MCP app connection currently expects OAuth (or no authentication); it does not accept a fixed API key/Bearer token. Do not expose write tools without authentication. A proper OAuth authorization flow is still required before connecting this bridge to ChatGPT's custom MCP interface.
 
 The bridge connects only to `https://karajkilid.ir/wp-json/wpgc/v1/remote`. Do not deploy it for another WordPress site without changing the source and reviewing the security model.
 
