@@ -1,6 +1,11 @@
-# WP GitHub Connect 1.1.0
+# WP GitHub Connect 1.2.0
 
 A WordPress admin plugin to connect to GitHub, read and write repository files, and deploy a selected branch to a WordPress plugin or theme directory.
+
+## What's new in 1.2.0
+- Adds a ChatGPT Actions-compatible OpenAPI contract using WordPress Application Password authentication.
+- Exposes the selected GitHub repository/branch deployment through the authenticated REST API, retaining backup-before-deploy.
+- Documents remote executor setup for karajkilid.ir.
 
 ## What's new in 1.1.0
 - Adds an authenticated WordPress REST API for remote site status, plugin/theme management, and constrained plugin/theme file operations.
@@ -36,3 +41,7 @@ Tokens are encrypted using WordPress authentication salts. If salts change, reco
 
 ## Remote WordPress management API
 See [REMOTE-API.md](REMOTE-API.md) for authentication setup, endpoints, permissions, and operational limits. The API is available at `/wp-json/wpgc/v1` after the updated plugin is installed. It requires a dedicated WordPress administrator Application Password over HTTPS. Do not commit credentials to GitHub or share them in chat.
+
+ 
+## ChatGPT remote executor
+Import `openapi/chatgpt-action.yaml` into a Custom GPT Action. Configure HTTP Basic authentication using a dedicated WordPress administrator username and an Application Password created in WordPress. Store credentials only in the Action authentication settings. The Action is scoped to `https://karajkilid.ir/wp-json/wpgc/v1` and uses HTTPS. Before write operations, verify `GET /status` and `GET /plugins`. The `/deploy` operation deploys the repository and branch already selected in plugin settings; it does not accept arbitrary repository URLs.
