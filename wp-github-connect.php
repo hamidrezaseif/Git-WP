@@ -78,7 +78,7 @@ final class WPGC_V1 {
   $this->verify('connect');
   $this->start_oauth();
  }
- private function callback(){return admin_url('admin.php?page='.self::PAGE.'&oauth=callback');}
+ private function callback(){return admin_url('admin.php?page='.self::PAGE);}
  function oauth_callback(){
   // GitHub may return to the registered callback URL without preserving the optional oauth=callback marker.
   // Treat a code/state (or OAuth error/state) pair on this plugin page as the callback, then validate state below.
