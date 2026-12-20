@@ -57,9 +57,18 @@ final class WPGC_V1 {
   $p=['client_id'=>$id,'repo'=>$repo,'branch'=>$branch?:'main'];if($secret!=='')$p['client_secret']=$this->enc($secret);$this->patch($p);wp_safe_redirect($this->url(['saved'=>1]));exit;
  }
  function connect(){
-  $this->verify('connect');$s=$this->s();if(!$s['client_id']||!$s['client_secret'])wp_die('Save your GitHub OAuth Client ID and Secret first.');
-  $state=wp_generate_password(40,false,false);set_transient('wpgc_state_'.get_current_user_id(),$state,600);
-  wp_redirect(add_query_arg(['client_id'=>$s['client_id'],'redirect_uri'=>$this->callback(),'scope'=>'repo read:user','state'=>$state],'https://github.com/login/oauth/authorize'));exit;
+  $this->verify('connect');
+  $s=$this->s();
+  $secret=$this->dec($s['client_secret']);
+  if(!$s['client_id']||!$secret)wp_die('OAuth credentials are missing or the saved Client Secret cannot be decrypted. Save the Client ID and Client Secret again.');
+  if(headers_sent($file,$line))wp_die('GitHub redirect could not start because PHP output was already sent in '.$file.' on line '.$line.'. Check PHP warnings or output from another plugin/theme.');
+  $state=wp_generate_password(40,false,false);
+  set_transient('wpgc_state_'.get_current_user_id(),$state,10*MINUTE_IN_SECONDS);
+  $authorize_url=add_query_arg(['client_id'=>$s['client_id'],'redirect_uri'=>$this->callback(),'scope'=>'repo read:user','state'=>$state],'https://github.com/login/oauth/authorize');
+  nocache_headers();
+  $redirected=wp_redirect($authorize_url,302,'WP GitHub Connect');
+  if(!$redirected)wp_die('WordPress blocked the GitHub authorization redirect. Check redirect-related security plugins or filters.');
+  exit;
  }
  private function callback(){return admin_url('admin.php?page='.self::PAGE.'&oauth=callback');}
  function oauth_callback(){
