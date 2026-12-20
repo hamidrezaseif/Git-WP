@@ -92,6 +92,9 @@ final class WPGC_Remote_API {
         require_once ABSPATH . 'wp-admin/includes/misc.php';
         require_once ABSPATH . 'wp-admin/includes/class-wp-upgrader.php';
         require_once ABSPATH . 'wp-admin/includes/theme.php';
+        require_once ABSPATH . 'wp-admin/includes/plugin-install.php';
+        require_once ABSPATH . 'wp-admin/includes/theme-install.php';
+        require_once ABSPATH . 'wp-admin/includes/update.php';
     }
 
     private static function upgrader_skin() {
@@ -136,11 +139,13 @@ final class WPGC_Remote_API {
         if (!$result) return self::error('deploy_failed', 'Deployment did not complete.', 500);
         $settings = get_option('wpgc_v1_settings', []);
         if (!is_array($settings)) $settings = [];
+        $history = (array) get_option('wpgc_history', []);
+        $latest = $history ? $history[0] : [];
         return rest_ensure_response([
             'success' => true,
             'type' => $type,
             'slug' => $slug,
-            'backup_created' => true,
+            'backup_created' => !empty($latest['backup']),
             'repository' => sanitize_text_field((string) ($settings['repo'] ?? '')),
             'branch' => sanitize_text_field((string) ($settings['branch'] ?? 'main')),
         ]);
@@ -214,6 +219,7 @@ final class WPGC_Remote_API {
         if (!current_user_can('update_plugins')) return self::error('forbidden', 'Missing update_plugins capability.', 403);
         self::load_admin_apis();
         $file = self::plugin_file($request); if (is_wp_error($file)) return $file;
+        wp_update_plugins();
         $upgrader = new Plugin_Upgrader(self::upgrader_skin());
         $result = $upgrader->upgrade($file);
         if (is_wp_error($result)) return $result;
@@ -278,6 +284,7 @@ final class WPGC_Remote_API {
         $slug = sanitize_text_field(self::arg($request, 'stylesheet'));
         $theme = wp_get_theme($slug);
         if (!$slug || !$theme->exists()) return self::error('theme_not_found', 'Theme not found.', 404);
+        wp_update_themes();
         $upgrader = new Theme_Upgrader(self::upgrader_skin());
         $result = $upgrader->upgrade($slug);
         if (is_wp_error($result)) return $result;
