@@ -1,9 +1,9 @@
 {
-  "version": "1.2.0",
-  "package": "https://github.com/hamidrezaseif/Git-WP/archive/refs/heads/release/1.2.0-final.zip",
+  "version": "1.2.1",
+  "package": "https://github.com/hamidrezaseif/Git-WP/releases/download/v1.2.1/wp-github-connect.zip",
   "url": "https://github.com/hamidrezaseif/Git-WP",
   "requires": "6.2",
   "requires_php": "7.4",
   "tested": "6.9",
-  "changelog": "1.2.0: Corrected admin version label, aligned updater metadata and release ZIP, added authenticated ChatGPT remote executor and deploy endpoint."
+  "changelog": "1.2.1: Standardized the installable ZIP folder to wp-github-connect, unified plugin identity and version metadata, and switched updates to versioned GitHub Release assets."
 }
