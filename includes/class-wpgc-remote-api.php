@@ -274,9 +274,21 @@ final class WPGC_Remote_API {
         $root_real = realpath($root);
         if (!$root_real || is_link($root)) return self::error('filesystem', 'Managed directory is unavailable.', 500);
         $target = trailingslashit($root_real) . implode(DIRECTORY_SEPARATOR, $parts);
-        $parent = realpath(dirname($target));
-        if ($parent && strpos($parent, trailingslashit($root_real)) !== 0 && $parent !== $root_real) return self::error('invalid_path', 'Path escapes managed directory.');
-        if (file_exists($target) && (is_link($target) || strpos(realpath($target), trailingslashit($root_real)) !== 0)) return self::error('invalid_path', 'Symlinks and paths outside managed directories are blocked.');
+        // Reject symlinks in every existing path component, including intermediate directories.
+        $cursor = $root_real;
+        foreach ($parts as $index => $part) {
+            $cursor = trailingslashit($cursor) . $part;
+            if (is_link($cursor)) return self::error('invalid_path', 'Symlinks are blocked.');
+            if (file_exists($cursor)) {
+                $resolved = realpath($cursor);
+                if (!$resolved || ($resolved !== $root_real && strpos($resolved, trailingslashit($root_real)) !== 0)) {
+                    return self::error('invalid_path', 'Path escapes managed directory.');
+                }
+                if ($index < count($parts) - 1 && !is_dir($cursor)) {
+                    return self::error('invalid_path', 'A parent path component is not a directory.');
+                }
+            }
+        }
         return [$root_real, $target, $relative];
     }
 
@@ -301,13 +313,14 @@ final class WPGC_Remote_API {
         $parent_real = realpath($parent);
         if (!$parent_real || ($parent_real !== $root && strpos($parent_real, trailingslashit($root)) !== 0)) return self::error('invalid_path', 'Resolved path escapes managed directory.');
         if (file_exists($target) && !is_file($target)) return self::error('invalid_target', 'Target must be a regular file.');
+        $created = !file_exists($target);
         $tmp = $target . '.wpgc-' . wp_generate_password(8, false, false) . '.tmp';
         $written = file_put_contents($tmp, $content, LOCK_EX);
         if ($written === false || !@rename($tmp, $target)) {
             @unlink($tmp);
             return self::error('write_failed', 'Could not write file. Check filesystem permissions.', 500);
         }
-        return rest_ensure_response(['success' => true, 'path' => $relative, 'bytes' => $written, 'created' => $written > 0]);
+        return rest_ensure_response(['success' => true, 'path' => $relative, 'bytes' => $written, 'created' => $created]);
     }
 
     public static function file_delete($request) {
