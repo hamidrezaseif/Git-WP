@@ -4,13 +4,19 @@ Tags: github, git, deployment, developer-tools
 Requires at least: 6.2
 Tested up to: 6.9
 Requires PHP: 7.4
-Stable tag: 1.2.1
+Stable tag: 1.2.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
 Connect WordPress to GitHub, edit repository files, deploy plugin/theme branches, and expose an authenticated remote administration REST API.
 
 == Changelog ==
+= 1.2.2 =
+* Fix remote API boot registration and deployment initialization.
+* Initialize WordPress filesystem before archive extraction and staging.
+* Detect plugin entry points in nested repository archives.
+* Add safe authenticated bootstrap and OPcache invalidation to the deployment workflow.
+
 = 1.2.1 =
 * Standardize installable package folder and updater package URL to prevent duplicate plugin folders.
 * Align plugin header, admin label, readme stable tag and update metadata at 1.2.1.
