@@ -4,13 +4,19 @@ Tags: github, git, deployment, developer-tools
 Requires at least: 6.2
 Tested up to: 6.9
 Requires PHP: 7.4
-Stable tag: 1.1.0
+Stable tag: 1.2.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
 Connect WordPress to GitHub, edit repository files, deploy plugin/theme branches, and expose an authenticated remote administration REST API.
 
 == Changelog ==
+= 1.2.0 =
+* Add ChatGPT-compatible OpenAPI action definition and authenticated deployment endpoint.
+* Add remote deployment through the repository and branch selected in plugin settings.
+* Keep backup-before-deploy behavior.
+
+
 = 1.1.0 =
 * Add authenticated REST API for remote WordPress status, plugin/theme lifecycle actions, and constrained file read/write/delete.
 * Use WordPress Application Password authentication and capability checks.
