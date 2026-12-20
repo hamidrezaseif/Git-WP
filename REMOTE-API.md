@@ -1,0 +1,55 @@
+# Remote WordPress Management API
+
+WP GitHub Connect 1.1.0 adds a small authenticated REST API for remote site administration.
+
+## Authentication
+
+The API uses WordPress's native REST authentication. Use HTTPS and a dedicated WordPress administrator account with an Application Password. Create it from **Users → Profile → Application Passwords**. Store the generated password in a secrets manager; do not put it in source control, GitHub files, URLs, or chat messages. Revoke it from the same profile when no longer needed.
+
+Base URL:
+
+```
+https://YOUR-SITE.example/wp-json/wpgc/v1
+```
+
+All endpoints require an authenticated user with `manage_options`. Individual actions also check the corresponding WordPress capability. The API does not expose database queries, arbitrary PHP execution, WordPress core file writes, or access to uploads.
+
+## Read endpoints
+
+- `GET /status` — WordPress/PHP version, site URLs, user ID, capability summary.
+- `GET /plugins` — installed plugins and activation state.
+- `GET /themes` — installed themes and activation state.
+- `GET /files?area=plugins&path=plugin-folder/file.php` — read a text file.
+- `GET /files?area=themes&path=theme-folder/style.css` — read a theme file.
+
+## Plugin actions (POST JSON)
+
+- `POST /plugins/install` — `{"slug":"classic-editor"}`; installs from WordPress.org only.
+- `POST /plugins/activate` — `{"plugin":"classic-editor/classic-editor.php"}`.
+- `POST /plugins/deactivate` — same body.
+- `POST /plugins/update` — same body.
+- `POST /plugins/delete` — same body; active plugins cannot be deleted.
+
+## Theme actions (POST JSON)
+
+- `POST /themes/install` — `{"slug":"twentytwentyfive"}`; installs from WordPress.org only.
+- `POST /themes/activate` — `{"stylesheet":"twentytwentyfive"}`.
+- `POST /themes/update` — same body.
+- `POST /themes/delete` — same body; active theme and its parent cannot be deleted.
+
+## File actions
+
+File operations are restricted to paths under `wp-content/plugins` and the active theme root. Hidden paths, traversal, and symlinks are rejected. File size is limited to 2 MB.
+
+- `GET /files?area=plugins&path=folder/file.php`
+- `PUT /files` with `{"area":"plugins","path":"folder/file.php","content":"..."}`
+- `DELETE /files?area=plugins&path=folder/file.php`
+
+The API only deletes regular files, not directories. Deployments made through the existing GitHub Deploy screen retain its backup/rollback flow; individual REST file writes do not currently create a per-file backup.
+
+## Important operational limits
+
+- This API is not enabled for anonymous requests; WordPress Application Password authentication over HTTPS is required.
+- WordPress.org install/update operations require outbound network access and writable plugin/theme directories.
+- Custom GitHub repository deployment continues to use the existing Deploy screen.
+- The API implementation has been committed to the feature branch but has **not** yet been installed or tested on karajkilid.ir. A live test is required before relying on it for production changes.
