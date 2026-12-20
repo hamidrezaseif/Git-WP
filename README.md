@@ -132,7 +132,7 @@ The OpenAPI contract in `openapi/chatgpt-action.yaml` is a reusable template, no
 
 Each site needs its own Action configuration and credentials. Do not reuse one site's Application Password on another site. Revoke the password when access is no longer needed.
 
-The generic GitHub Actions workflow can also be used for manual deployments. Configure repository variable `WPGC_WP_API_BASE` (for example, `https://your-site.example/wp-json/wpgc/v1`) and repository secrets `WPGC_WP_USERNAME` and `WPGC_WP_APP_PASSWORD`. The workflow checks the exact repository and branch before it deploys, and requires WordPress to confirm a backup. It contains no fixed customer domain or customer credential.
+The generic GitHub Actions workflow can also be used for manual deployments. Configure repository variable `WPGC_WP_API_BASE` (for example, `https://your-site.example/wp-json/wpgc/v1`) and repository secrets `WPGC_WP_USERNAME` and `WPGC_WP_APP_PASSWORD`. The workflow checks the exact repository and branch before it deploys, and requires WordPress to confirm success. The plugin creates a backup when replacing an existing target. It contains no fixed customer domain or customer credential.
 
 ## Roadmap / not included yet
 
