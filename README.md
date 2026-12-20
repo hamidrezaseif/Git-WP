@@ -27,7 +27,7 @@ WordPress site
 ChatGPT or another compatible MCP client (optional)
 ```
 
-All WordPress-side operations execute on the WordPress installation itself. GitHub is used as the remote source and version-control service. No AI service or third-party deployment server is part of this architecture.
+All WordPress-side operations execute on the WordPress installation itself. GitHub is used as the remote source and version-control service. An optional AI client communicates directly with the site's authenticated MCP endpoint; no third-party deployment relay is required.
 
 ## Current features
 
