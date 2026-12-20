@@ -1,42 +1,145 @@
 # WP GitHub Connect
 
-A general-purpose WordPress plugin that lets each site owner connect their own GitHub account, browse accessible repositories and branches, edit repository files, and deploy trusted plugin/theme code with backups.
+**Connect a WordPress site to its owner's GitHub account. Browse repositories and branches, edit files, and deploy a selected repository as a WordPress plugin or theme.**
 
-## General-purpose connection
+WP GitHub Connect is a self-hosted WordPress plugin. Each WordPress administrator configures their own GitHub OAuth App and authorizes their own GitHub account. The plugin does not ship with the developer's GitHub token and is not locked to a particular GitHub repository.
 
-- No repository or GitHub account is hard-coded into the plugin.
-- Each WordPress site owner authorizes their own GitHub account.
-- Lists repositories available to that account, including private repositories when the OAuth app grants the `repo` scope.
-- Repository and branch selection are independent for each WordPress installation.
-- Repository and branch listings are paginated; branches are selected from the chosen repository.
+- **Repository:** https://github.com/hamidrezaseif/Git-WP
+- **License:** GPL-2.0-or-later
+- **Latest release:** https://github.com/hamidrezaseif/Git-WP/releases
+- **Requirements:** WordPress 6.2+, PHP 7.4+, PHP ZipArchive, HTTPS, and writable plugin/theme directories.
 
-## Setup
+> **Production warning:** This plugin can write code to your WordPress installation and commit changes to GitHub. Only connect repositories you trust. Take a site backup and test on staging before deploying.
 
-1. Install and activate the plugin.
-2. Create a GitHub OAuth App for your own use.
-3. Copy the exact Authorization callback URL shown in WordPress > GitHub Connect into the OAuth App.
-4. Enter that OAuth App's Client ID and Client Secret in the plugin.
-5. Authorize your own GitHub account.
-6. Select a repository and branch.
+## What it does
 
-Each site owner supplies and controls their own OAuth App credentials. Never share a Client Secret. A shared one-click connection flow would require a centrally hosted GitHub App/OAuth broker and is not part of this standalone release.
+### GitHub account connection
+- Uses GitHub OAuth authorization with a callback URL generated for the current WordPress site.
+- Each site owner supplies their own OAuth Client ID and Client Secret.
+- Stores the GitHub access token encrypted using WordPress authentication salts.
+- Shows the connected GitHub username and avatar, and supports disconnecting the account.
+- Requests the `repo` and `read:user` OAuth scopes. The `repo` scope can grant access to private repositories; the actual accessible repositories depend on the authorizing GitHub account and organization policies.
 
-## Features
+### Repository and branch browser
+- Lists repositories available to the authorized GitHub account, including owned, collaborator, and organization-member repositories returned by GitHub.
+- Uses pagination for repository and branch lists (up to 2,000 entries per list).
+- Lets the administrator choose a repository and one of its branches.
+- Browses repository folders and files.
+- Reads, creates, edits, and deletes text files through GitHub's Contents API. Each change creates a Git commit on the selected branch.
+- File operations reject traversal and hidden paths. Binary file editing is not supported.
 
-- Browse accessible public and private repositories.
-- Browse repository folders and read, create, edit, and delete text files with Git commits.
-- Deploy a selected branch as a WordPress plugin or theme.
-- Back up the existing destination before deployment and restore a backup with Rollback.
-- Authenticated WordPress REST API for remote site administration.
+### WordPress deployment
+- Deploys the selected branch as a WordPress plugin or theme.
+- Validates the package structure before installation.
+- Creates a backup of the existing destination before replacing it.
+- Keeps deployment history and offers rollback to a previous backup.
+- Requires PHP ZipArchive and writable WordPress plugin/theme directories.
 
-## Deployment requirements
+For a plugin package, the repository must contain a PHP plugin entry file with a valid `Plugin Name:` header. The deployer searches nested folders for the plugin entry point. For a theme, the package must contain a `style.css` with a `Theme Name:` header.
 
-PHP ZipArchive must be enabled and WordPress must be able to write to its plugin/theme directories. A plugin repository must contain a PHP file with a `Plugin Name:` header. A theme repository must contain a root `style.css` with `Theme Name:`. The deployment destination folder is chosen in WordPress.
+### Remote WordPress administration API
+The plugin exposes an authenticated REST API for status, plugin/theme inventory and lifecycle operations, and constrained file operations. See [REMOTE-API.md](REMOTE-API.md).
 
-Deploy trusted code only and test on staging first. Database migrations, build pipelines, zero-downtime deployment, and automatic webhook deployment are not included.
+## Installation
 
-Tokens are encrypted using WordPress authentication salts. If salts change, reconnect GitHub.
+1. Download the latest `wp-github-connect.zip` from [GitHub Releases](https://github.com/hamidrezaseif/Git-WP/releases).
+2. In WordPress, open **Plugins → Add New Plugin → Upload Plugin**.
+3. Upload the ZIP, install it, and activate **WP GitHub Connect**.
+4. Open **GitHub Connect** from the WordPress administration menu.
+5. Create a GitHub OAuth App (instructions below).
+6. Save the OAuth Client ID and Client Secret in the plugin settings.
+7. Click **Authorize GitHub** and approve the requested permissions.
+8. Select a repository and branch, browse files, or deploy the repository as a plugin/theme.
 
-## Remote WordPress management API
+## Create your GitHub OAuth App
 
-See [REMOTE-API.md](REMOTE-API.md) for authentication setup, endpoints, permissions, and operational limits. The API is available at `/wp-json/wpgc/v1` after the plugin is installed. It requires a dedicated WordPress administrator Application Password over HTTPS. Do not commit credentials to GitHub or share them in chat.
+This release uses a per-site OAuth App configuration. There is no shared OAuth broker in this release.
+
+1. Sign in to the GitHub account that should be connected.
+2. Open GitHub **Settings → Developer settings → OAuth Apps → New OAuth App**.
+3. Enter an application name, homepage URL, and application description.
+4. In **Authorization callback URL**, paste the exact callback URL displayed in the WP GitHub Connect settings page. It is unique to your WordPress site.
+5. Register the OAuth App.
+6. Copy its **Client ID** and generate a **Client Secret**.
+7. Enter both values in WordPress → GitHub Connect and save.
+8. Click **Authorize GitHub** and complete GitHub's authorization screen.
+
+Keep the Client Secret private. Do not put it in a public repository, screenshots, support tickets, or chat messages. Never reuse someone else's OAuth credentials. If the Client Secret is regenerated, update it in WordPress and reconnect.
+
+### Public and private repositories
+
+The OAuth flow requests `repo` and `read:user`. GitHub only returns repositories that the connected account is allowed to access. Organization repositories may also be subject to organization OAuth restrictions or approval policies. If a repository is missing, verify the connected GitHub account, its membership/permissions, and the organization's OAuth access policy.
+
+## Using the repository workspace
+
+1. Choose a repository from the repository dropdown.
+2. Choose a branch from that repository's branch dropdown.
+3. Optionally enter a folder path and open it.
+4. Select a text file to read or edit.
+5. Commit edits directly to the selected branch, or create/delete a text file.
+6. To deploy, choose **Plugin** or **Theme**, enter the destination folder slug, and use **Backup and Deploy**.
+7. Review the site after deployment. If needed, use the backup history and **Rollback**.
+
+**Important:** File edits are commits to GitHub. They are not merely local WordPress edits. Deploying a branch changes the live WordPress code at the chosen destination.
+
+## Security model and operational limits
+
+- All plugin administration screens require a WordPress administrator.
+- GitHub authorization uses OAuth state validation and a site-specific callback.
+- The GitHub access token is encrypted using WordPress authentication salts. Changing those salts can make the saved token unreadable; reconnect GitHub if this happens.
+- The remote WordPress REST API requires authenticated WordPress requests over HTTPS and checks administrator/capability permissions.
+- Managed file operations are limited to supported plugin/theme paths; traversal, hidden paths, symlinks, and oversized text files are rejected.
+- The plugin does not provide arbitrary PHP execution, database administration, WordPress core editing, uploads/media management, or server/SSH access.
+- Deployment is a filesystem operation. It does not run database migrations, Composer/npm builds, asset compilation, or arbitrary release scripts.
+- A backup is created before replacement, but this is not a substitute for a full database and files backup.
+- A deployment can still cause downtime or a PHP error if the selected code is incompatible. Test on staging first.
+
+## Troubleshooting
+
+**GitHub authorization reports a callback mismatch**
+- Copy the callback URL again from the plugin settings.
+- Ensure it exactly matches the OAuth App's Authorization callback URL, including HTTPS, path, and trailing characters.
+
+**A private repository is missing**
+- Confirm the expected GitHub account is connected.
+- Confirm that account has access to the repository.
+- Check organization OAuth restrictions and approval requirements.
+
+**The repository list or branch list is incomplete**
+- Refresh the admin page and verify the GitHub token is still valid.
+- Very large accounts are capped at 2,000 results per list in this version.
+
+**Deployment says ZipArchive is unavailable**
+- Enable PHP's ZipArchive extension with your hosting provider.
+
+**Deployment cannot write files**
+- Check ownership and write permissions for the WordPress plugin/theme directories. Avoid making directories world-writable.
+
+**The saved token no longer works**
+- Reconnect GitHub. This can happen after WordPress authentication salts are changed or the token is revoked.
+
+## Roadmap / not included yet
+
+The following are not provided by the current standalone release:
+- A centrally hosted one-click OAuth experience (each site owner currently configures their own OAuth App).
+- GitHub App installation flow and organization-level installation management.
+- Automatic webhook-based deployment on every push.
+- Multi-site fleet management from one central dashboard.
+- Visual merge conflict resolution, pull request review, or branch protection management.
+- Database migrations, build pipelines, deployment health checks, and zero-downtime releases.
+- Management of WordPress core, media library, uploads, server packages, or hosting control panels.
+
+## Development
+
+Contributions and bug reports are welcome through [GitHub Issues](https://github.com/hamidrezaseif/Git-WP/issues) and pull requests.
+
+Before submitting changes:
+- Run PHP syntax checks on changed PHP files.
+- Test OAuth connect/disconnect and repository/branch pagination.
+- Test plugin and theme deployment on a disposable staging site.
+- Verify backup and rollback behavior.
+- Never commit OAuth secrets, access tokens, WordPress Application Passwords, or production credentials.
+
+## License
+
+WP GitHub Connect is distributed under the GNU General Public License v2.0 or later. See [LICENSE](LICENSE).
