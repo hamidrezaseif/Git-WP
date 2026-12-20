@@ -21,6 +21,15 @@ final class WPGC_Remote_API {
             'callback' => [__CLASS__, 'status'],
             'permission_callback' => [__CLASS__, 'permission'],
         ]);
+        register_rest_route(self::NS, '/deploy', [
+            'methods' => 'POST',
+            'callback' => [__CLASS__, 'deploy'],
+            'permission_callback' => [__CLASS__, 'permission'],
+            'args' => [
+                'type' => ['required' => true, 'type' => 'string', 'enum' => ['plugin', 'theme']],
+                'slug' => ['required' => true, 'type' => 'string'],
+            ],
+        ]);
         register_rest_route(self::NS, '/plugins', [
             'methods' => 'GET',
             'callback' => [__CLASS__, 'plugins'],
@@ -83,6 +92,9 @@ final class WPGC_Remote_API {
         require_once ABSPATH . 'wp-admin/includes/misc.php';
         require_once ABSPATH . 'wp-admin/includes/class-wp-upgrader.php';
         require_once ABSPATH . 'wp-admin/includes/theme.php';
+        require_once ABSPATH . 'wp-admin/includes/plugin-install.php';
+        require_once ABSPATH . 'wp-admin/includes/theme-install.php';
+        require_once ABSPATH . 'wp-admin/includes/update.php';
     }
 
     private static function upgrader_skin() {
@@ -104,7 +116,38 @@ final class WPGC_Remote_API {
                 'install_themes' => current_user_can('install_themes'),
                 'edit_plugins' => current_user_can('edit_plugins'),
             ],
-            'api_version' => '1.0.0',
+            'api_version' => '1.2.0',
+        ]);
+    }
+
+    /**
+     * Deploy the repository and branch already selected in GitHub Connect settings.
+     * The existing deployment routine validates the package and creates a rollback backup.
+     */
+    public static function deploy($request) {
+        if (!current_user_can('manage_options')) return self::error('forbidden', 'Administrator capability required.', 403);
+        $type = sanitize_key(self::arg($request, 'type'));
+        $slug = sanitize_text_field(self::arg($request, 'slug'));
+        if (!in_array($type, ['plugin', 'theme'], true) || !preg_match('/^[a-z0-9][a-z0-9._-]{0,79}$/i', $slug)) {
+            return self::error('invalid_target', 'A valid deployment type and destination folder are required.');
+        }
+        if (empty($GLOBALS['wpgc_v1_instance']) || !($GLOBALS['wpgc_v1_instance'] instanceof WPGC_V1)) {
+            return self::error('deployment_unavailable', 'GitHub deployment service is unavailable.', 503);
+        }
+        $result = $GLOBALS['wpgc_v1_instance']->remote_deploy($type, $slug);
+        if (is_wp_error($result)) return $result;
+        if (!$result) return self::error('deploy_failed', 'Deployment did not complete.', 500);
+        $settings = get_option('wpgc_v1_settings', []);
+        if (!is_array($settings)) $settings = [];
+        $history = (array) get_option('wpgc_history', []);
+        $latest = $history ? $history[0] : [];
+        return rest_ensure_response([
+            'success' => true,
+            'type' => $type,
+            'slug' => $slug,
+            'backup_created' => !empty($latest['backup']),
+            'repository' => sanitize_text_field((string) ($settings['repo'] ?? '')),
+            'branch' => sanitize_text_field((string) ($settings['branch'] ?? 'main')),
         ]);
     }
 
@@ -176,6 +219,7 @@ final class WPGC_Remote_API {
         if (!current_user_can('update_plugins')) return self::error('forbidden', 'Missing update_plugins capability.', 403);
         self::load_admin_apis();
         $file = self::plugin_file($request); if (is_wp_error($file)) return $file;
+        wp_update_plugins();
         $upgrader = new Plugin_Upgrader(self::upgrader_skin());
         $result = $upgrader->upgrade($file);
         if (is_wp_error($result)) return $result;
@@ -240,6 +284,7 @@ final class WPGC_Remote_API {
         $slug = sanitize_text_field(self::arg($request, 'stylesheet'));
         $theme = wp_get_theme($slug);
         if (!$slug || !$theme->exists()) return self::error('theme_not_found', 'Theme not found.', 404);
+        wp_update_themes();
         $upgrader = new Theme_Upgrader(self::upgrader_skin());
         $result = $upgrader->upgrade($slug);
         if (is_wp_error($result)) return $result;

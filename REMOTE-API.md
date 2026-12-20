@@ -1,6 +1,6 @@
 # Remote WordPress Management API
 
-WP GitHub Connect 1.1.0 adds a small authenticated REST API for remote site administration.
+WP GitHub Connect 1.2.0 adds a small authenticated REST API for remote site administration.
 
 ## Authentication
 
@@ -14,8 +14,15 @@ https://YOUR-SITE.example/wp-json/wpgc/v1
 
 All endpoints require an authenticated user with `manage_options`. Individual actions also check the corresponding WordPress capability. The API does not expose database queries, arbitrary PHP execution, WordPress core file writes, or access to uploads.
 
+## ChatGPT Action / Executor
+
+The repository includes an OpenAPI 3.1 contract at `openapi/chatgpt-action.yaml`, preconfigured for `https://karajkilid.ir/wp-json/wpgc/v1`. Import it into a Custom GPT Action and select HTTP Basic authentication. Use a dedicated WordPress administrator username and Application Password. Never paste credentials into chat or commit them to GitHub. Start with `GET /status` and `GET /plugins` before permitting writes.
+
+`POST /deploy` deploys the repository and branch already selected in WP GitHub Connect settings. It validates the plugin/theme package and uses the existing backup-before-deploy path. It does not accept arbitrary repository URLs.
+
 ## Read endpoints
 
+- `POST /deploy` — `{\"type\":\"plugin\",\"slug\":\"my-plugin\"}`; deploys the currently selected GitHub repository and branch, with a backup.
 - `GET /status` — WordPress/PHP version, site URLs, user ID, capability summary.
 - `GET /plugins` — installed plugins and activation state.
 - `GET /themes` — installed themes and activation state.
