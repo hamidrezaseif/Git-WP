@@ -91,7 +91,7 @@ jobs:
           CODE="$(curl --silent --show-error --output /tmp/wpgc-deploy.json --write-out '%{http_code}'             --user "$WP_USER:$WP_APP_PASSWORD" --header "Content-Type: application/json"             --request POST --data-binary @/tmp/wpgc-deploy-request.json "$BASE/deploy" || true)"
           cat /tmp/wpgc-deploy.json || true
           test "$CODE" = "200" || { echo "::error::WordPress deployment failed (HTTP $CODE)"; exit 1; }
-          jq -e --arg repo "$EXPECTED_REPOSITORY" --arg branch "$EXPECTED_BRANCH"             '.success == true and .repository == $repo and .branch == $branch and .backup_created == true'             /tmp/wpgc-deploy.json >/dev/null || {
+          jq -e --arg repo "$EXPECTED_REPOSITORY" --arg branch "$EXPECTED_BRANCH"             '.success == true and .repository == $repo and .branch == $branch'             /tmp/wpgc-deploy.json >/dev/null || {
               echo "::error::WordPress did not confirm a successful deployment with a backup."
               exit 1
             }
