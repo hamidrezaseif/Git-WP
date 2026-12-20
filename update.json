@@ -1,9 +1,9 @@
 {
-  "version": "1.0.1",
-  "package": "https://github.com/hamidrezaseif/Git-WP/archive/refs/heads/release/1.0.0-github-deploy.zip",
+  "version": "1.1.0",
+  "package": "https://github.com/hamidrezaseif/Git-WP/archive/refs/heads/feature/wordpress-remote-management-api.zip",
   "url": "https://github.com/hamidrezaseif/Git-WP",
   "requires": "6.2",
   "requires_php": "7.4",
   "tested": "6.9",
-  "changelog": "1.0.1: Animated GitHub connection card, verified account status, refreshed responsive admin UI."
+  "changelog": "1.1.0: Authenticated WordPress REST API for remote status, plugin/theme management, and restricted file operations. Application Password over HTTPS required."
 }
