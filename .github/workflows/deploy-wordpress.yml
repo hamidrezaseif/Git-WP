@@ -1,8 +1,6 @@
 name: Deploy WP GitHub Connect to WordPress
 
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
 
 permissions:
