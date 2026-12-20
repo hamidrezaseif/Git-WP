@@ -222,8 +222,13 @@ final class WPGC_Remote_API {
         $previous = get_bloginfo('version');
         if (function_exists('maintenance_mode')) maintenance_mode(true);
         $upgrader = new Core_Upgrader(new Automatic_Upgrader_Skin());
-        $result = $upgrader->upgrade($selected);
-        if (function_exists('maintenance_mode')) maintenance_mode(false);
+        try {
+            $result = $upgrader->upgrade($selected);
+        } catch (Throwable $exception) {
+            $result = new WP_Error('core_update_exception', 'Core update failed: ' . $exception->getMessage(), ['status' => 500]);
+        } finally {
+            if (function_exists('maintenance_mode')) maintenance_mode(false);
+        }
         if (is_wp_error($result)) return $result;
         if (!$result) return self::error('core_update_failed', 'Core update failed. Inspect WordPress update logs and site health.', 500);
         return rest_ensure_response([
