@@ -16,6 +16,29 @@ if (!class_exists('WPGC_Remote_Agent_050')) {
 
         public function __construct() {
             add_action('rest_api_init', [$this, 'register_routes']);
+            add_action('admin_menu', [$this, 'admin_menu']);
+        }
+
+
+        public function admin_menu() {
+            add_submenu_page('wp-github-connect', 'Remote Agent', 'Remote Agent', 'manage_options', 'wpgc-remote-agent', [$this, 'admin_page']);
+        }
+
+        public function admin_page() {
+            if (!current_user_can('manage_options')) return;
+            $base = rest_url('wpgc/v1/remote');
+            echo '<div class="wrap"><h1>WP GitHub Connect — Remote Agent 0.5.0</h1>';
+            echo '<p>This agent exposes narrowly scoped, authenticated operations. It does not expose PHP eval, shell execution, arbitrary HTTP fetches, or WordPress core file writes.</p>';
+            echo '<h2>Endpoints</h2><ul>';
+            echo '<li><code>GET ' . esc_html($base . '/status') . '</code> — runtime and filesystem capability check.</li>';
+            echo '<li><code>POST ' . esc_html($base . '/execute') . '</code> — allowlisted plugin/theme install, update, activate, deactivate and delete operations.</li>';
+            echo '<li><code>POST ' . esc_html($base . '/file') . '</code> — write a text file under <code>wp-content/plugins/</code> or <code>wp-content/themes/</code>, with backup and optional SHA-256 conflict detection.</li>';
+            echo '</ul><h2>Request authentication</h2><p>Every request must use HTTPS and include <code>X-WPGC-Key</code>, <code>X-WPGC-Timestamp</code> (Unix time), and a unique <code>X-WPGC-Nonce</code> (20–100 URL-safe characters). Timestamps expire after five minutes; nonces are single-use; the API is rate-limited to 30 requests per minute.</p>';
+            echo '<h2>Operation examples</h2><p>POST <code>/execute</code> JSON: <code>{"action":"plugin_install","slug":"woocommerce"}</code></p>';
+            echo '<p>Allowed actions: <code>plugin_install</code>, <code>plugin_activate</code>, <code>plugin_deactivate</code>, <code>plugin_update</code>, <code>plugin_delete</code>, <code>theme_install</code>, <code>theme_activate</code>, <code>theme_update</code>, <code>theme_delete</code>.</p>';
+            echo '<p>POST <code>/file</code> JSON: <code>{"path":"wp-content/plugins/my-addon/my-addon.php","content":"...","expected_sha256":"..."}</code>. Omit <code>expected_sha256</code> only when creating a new file.</p>';
+            echo '<div class="notice notice-warning inline"><p><strong>Important:</strong> Remote file writes can execute PHP when a plugin is activated. Use a staging site first and retain an independent host-level backup. Never share the remote key in chat or source control.</p></div>';
+            echo '</div>';
         }
 
         public function register_routes() {
