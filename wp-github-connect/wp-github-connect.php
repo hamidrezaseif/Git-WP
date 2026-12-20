@@ -2,7 +2,7 @@
 /**
  * Plugin Name: WP GitHub Connect
  * Description: GitHub repository editor, WordPress file manager, and installed plugin inventory.
- * Version: 0.2.0
+ * Version: 0.3.0
  * Requires at least: 6.2
  * Requires PHP: 7.4
  * Author: Hamidreza Seif
@@ -11,13 +11,14 @@
  */
 if (!defined('ABSPATH')) { exit; }
 
-final class WP_GitHub_Connect_V020 {
+final class WP_GitHub_Connect_V030 {
     const OPTION = 'wpgc_settings';
-    const NONCE = 'wpgc_v020';
+    const NONCE = 'wpgc_v030';
     const MAX_BYTES = 1048576;
 
     public function __construct() {
         add_action('admin_menu', [$this, 'menu']);
+        add_action('rest_api_init', [$this, 'register_api']);
         add_action('admin_post_wpgc_save_settings', [$this, 'save_settings']);
         add_action('admin_post_wpgc_local_save', [$this, 'save_local']);
         add_action('admin_post_wpgc_github_save', [$this, 'save_github']);
@@ -25,7 +26,7 @@ final class WP_GitHub_Connect_V020 {
     }
 
     private function settings() {
-        return wp_parse_args(get_option(self::OPTION, []), ['token'=>'', 'repo'=>'', 'branch'=>'main']);
+        return wp_parse_args(get_option(self::OPTION, []), ['token'=>'', 'repo'=>'', 'branch'=>'main', 'remote_key_hash'=>'']);
     }
 
     public function menu() {
@@ -46,10 +47,16 @@ final class WP_GitHub_Connect_V020 {
         if ($token === '') $token = $old['token'];
         $repo = isset($_POST['repo']) ? sanitize_text_field(wp_unslash($_POST['repo'])) : '';
         $branch = isset($_POST['branch']) ? sanitize_text_field(wp_unslash($_POST['branch'])) : 'main';
+        $remote_key = isset($_POST['remote_key']) ? trim((string) wp_unslash($_POST['remote_key'])) : '';
+        $remote_key_hash = $old['remote_key_hash'];
+        if ($remote_key !== '') {
+            if (strlen($remote_key) < 32 || strlen($remote_key) > 200) wp_die('Remote API key must be 32-200 characters.');
+            $remote_key_hash = hash('sha256', $remote_key);
+        }
         if ($repo !== '' && !preg_match('~^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$~', $repo)) {
             wp_die('Repository must be owner/name.');
         }
-        update_option(self::OPTION, ['token'=>$token, 'repo'=>$repo, 'branch'=>$branch], false);
+        update_option(self::OPTION, ['token'=>$token, 'repo'=>$repo, 'branch'=>$branch, 'remote_key_hash'=>$remote_key_hash], false);
         wp_safe_redirect(admin_url('admin.php?page=wp-github-connect&saved=1')); exit;
     }
 
@@ -90,7 +97,7 @@ final class WP_GitHub_Connect_V020 {
     public function github_page() {
         if (!current_user_can('manage_options')) return;
         $s = $this->settings();
-        echo '<div class="wrap"><h1>WP GitHub Connect 0.2.0</h1>';
+        echo '<div class="wrap"><h1>WP GitHub Connect 0.3.0</h1>';
         if (isset($_GET['saved'])) $this->notice('Settings saved.');
         if (isset($_GET['disconnected'])) $this->notice('GitHub connection settings removed.');
         echo '<p>Configure a GitHub repository and edit existing text files in that repository. Commits are written directly to the selected branch.</p>';
@@ -98,7 +105,8 @@ final class WP_GitHub_Connect_V020 {
         wp_nonce_field(self::NONCE);
         echo '<table class="form-table"><tr><th>Fine-grained GitHub token</th><td><input class="regular-text" type="password" name="token" autocomplete="new-password" placeholder="' . ($s['token'] ? 'Token saved; enter only to replace' : 'github_pat_...') . '"><p class="description">Grant Contents: Read and write and Metadata: Read-only, restricted to this repository.</p></td></tr>';
         echo '<tr><th>Repository</th><td><input class="regular-text" name="repo" value="' . esc_attr($s['repo']) . '" placeholder="owner/repository"></td></tr>';
-        echo '<tr><th>Branch</th><td><input class="regular-text" name="branch" value="' . esc_attr($s['branch']) . '"></td></tr></table>';
+        echo '<tr><th>Branch</th><td><input class="regular-text" name="branch" value="' . esc_attr($s['branch']) . '"></td></tr>';
+        echo '<tr><th>Remote API key</th><td><input class="regular-text" type="password" name="remote_key" autocomplete="new-password" placeholder="' . ($s['remote_key_hash'] ? 'Key saved; enter only to replace' : 'Generate a random key of 32+ characters') . '"><p class="description">Enables authenticated, read-only remote diagnostics. The key is stored as a SHA-256 hash and cannot be retrieved.</p></td></tr></table>';
         submit_button('Save GitHub settings'); echo '</form>';
         if ($s['token']) {
             $user = $this->github_request('GET', '/user');
@@ -256,5 +264,126 @@ final class WP_GitHub_Connect_V020 {
         }
         echo '</tbody></table></div>';
     }
+
+    /**
+     * Authenticated read-only REST API.
+     * All endpoints require X-WPGC-Key. The raw key is never stored.
+     */
+    public function register_api() {
+        $routes = [
+            '/site' => 'api_site',
+            '/health' => 'api_health',
+            '/plugins' => 'api_plugins',
+            '/themes' => 'api_themes',
+            '/cron' => 'api_cron',
+        ];
+        foreach ($routes as $route => $callback) {
+            register_rest_route('wpgc/v1', $route, [
+                'methods' => WP_REST_Server::READABLE,
+                'callback' => [$this, $callback],
+                'permission_callback' => [$this, 'api_permission'],
+            ]);
+        }
+    }
+
+    public function api_permission($request) {
+        $s = $this->settings();
+        $provided = (string) $request->get_header('x-wpgc-key');
+        if (!$provided || empty($s['remote_key_hash'])) {
+            return new WP_Error('wpgc_unauthorized', 'Remote API authentication required.', ['status' => 401]);
+        }
+        if (!hash_equals($s['remote_key_hash'], hash('sha256', $provided))) {
+            return new WP_Error('wpgc_unauthorized', 'Invalid remote API key.', ['status' => 401]);
+        }
+        return true;
+    }
+
+    private function api_response($data) {
+        return rest_ensure_response(['ok' => true, 'generated_at' => gmdate('c'), 'data' => $data]);
+    }
+
+    public function api_site($request) {
+        global $wpdb;
+        return $this->api_response([
+            'name' => get_bloginfo('name'),
+            'url' => get_site_url(),
+            'home' => get_home_url(),
+            'wordpress' => get_bloginfo('version'),
+            'php' => PHP_VERSION,
+            'multisite' => is_multisite(),
+            'language' => get_locale(),
+            'timezone' => wp_timezone_string(),
+            'active_theme' => wp_get_theme()->get('Name'),
+            'active_theme_version' => wp_get_theme()->get('Version'),
+            'db_server' => isset($wpdb->db_server_info) ? $wpdb->db_server_info() : null,
+            'memory_limit' => ini_get('memory_limit'),
+            'debug_mode' => (defined('WP_DEBUG') && WP_DEBUG),
+            'https' => is_ssl(),
+        ]);
+    }
+
+    public function api_health($request) {
+        global $wpdb;
+        $db_ok = $wpdb->get_var('SELECT 1') == 1;
+        $updates = get_site_transient('update_core');
+        $plugin_updates = get_site_transient('update_plugins');
+        $theme_updates = get_site_transient('update_themes');
+        $active = (array) get_option('active_plugins', []);
+        $all = function_exists('get_plugins') ? get_plugins() : [];
+        $autoload = $wpdb->get_var("SELECT COALESCE(SUM(LENGTH(option_value)),0) FROM {$wpdb->options} WHERE autoload IN ('yes','on','auto','auto-on')");
+        $issues = [];
+        if (!$db_ok) $issues[] = 'database_connection_failed';
+        if (defined('WP_DEBUG') && WP_DEBUG && defined('WP_DEBUG_LOG') && WP_DEBUG_LOG) $issues[] = 'debug_logging_enabled';
+        if (count($active) > 50) $issues[] = 'high_active_plugin_count';
+        return $this->api_response([
+            'database' => ['connected' => (bool) $db_ok, 'server_version' => $wpdb->db_version()],
+            'plugins' => ['installed' => count($all), 'active' => count($active), 'inactive' => max(0, count($all)-count($active)), 'updates_available' => isset($plugin_updates->response) ? count((array)$plugin_updates->response) : 0],
+            'themes' => ['updates_available' => isset($theme_updates->response) ? count((array)$theme_updates->response) : 0],
+            'wordpress_updates_available' => !empty($updates->updates) ? count((array)$updates->updates) : 0,
+            'autoloaded_options_bytes' => (int) $autoload,
+            'cron_event_count' => count(_get_cron_array() ?: []),
+            'issues' => $issues,
+        ]);
+    }
+
+    public function api_plugins($request) {
+        if (!function_exists('get_plugins')) require_once ABSPATH . 'wp-admin/includes/plugin.php';
+        $items = [];
+        foreach (get_plugins() as $file => $plugin) {
+            $items[] = [
+                'file' => $file,
+                'name' => sanitize_text_field($plugin['Name'] ?? ''),
+                'version' => sanitize_text_field($plugin['Version'] ?? ''),
+                'active' => is_plugin_active($file),
+                'update_available' => isset(get_site_transient('update_plugins')->response[$file]),
+            ];
+        }
+        return $this->api_response($items);
+    }
+
+    public function api_themes($request) {
+        $items = [];
+        foreach (wp_get_themes() as $stylesheet => $theme) {
+            $items[] = [
+                'stylesheet' => $stylesheet,
+                'name' => sanitize_text_field($theme->get('Name')),
+                'version' => sanitize_text_field($theme->get('Version')),
+                'active' => $stylesheet === get_stylesheet(),
+            ];
+        }
+        return $this->api_response($items);
+    }
+
+    public function api_cron($request) {
+        $events = [];
+        foreach (_get_cron_array() ?: [] as $timestamp => $hooks) {
+            foreach ($hooks as $hook => $instances) {
+                $events[] = ['hook' => sanitize_key($hook), 'next_run_gmt' => gmdate('c', (int)$timestamp), 'instances' => count($instances)];
+                if (count($events) >= 300) break 2;
+            }
+        }
+        return $this->api_response(['count' => count($events), 'events' => $events]);
+    }
+
 }
-new WP_GitHub_Connect_V020();
+new WP_GitHub_Connect_V030();
