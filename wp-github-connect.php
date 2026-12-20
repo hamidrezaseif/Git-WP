@@ -2,7 +2,7 @@
 /**
  * Plugin Name: WP GitHub Connect
  * Description: GitHub OAuth, repository file management, and WordPress plugin/theme deployment with backups and rollback.
- * Version: 1.2.2
+ * Version: 1.3.0
  * Requires at least: 6.2
  * Requires PHP: 7.4
  * Author: Hamidreza Seif
@@ -89,6 +89,17 @@ final class WPGC_V1 {
   $this->patch(['token'=>$this->enc(sanitize_text_field($d['access_token']))]);wp_safe_redirect($this->url(['connected'=>1]));exit;
  }
  function disconnect(){$this->verify('disconnect');$this->patch(['token'=>'']);wp_safe_redirect($this->url(['disconnected'=>1]));exit;}
+ private function api_all($path){
+  $items=[];$page=1;
+  do{
+   $separator=strpos($path,'?')===false?'?':'&';
+   $batch=$this->api('GET',$path.$separator.'per_page=100&page='.$page);
+   if(is_wp_error($batch))return $batch;
+   if(!is_array($batch))return new WP_Error('github_response','Unexpected GitHub list response.');
+   $items=array_merge($items,$batch);$count=count($batch);$page++;
+  }while($count===100&&$page<=21);
+  return $items;
+ }
  private function api($method,$path,$body=null){
   if(!$this->token())return new WP_Error('auth','Connect GitHub first.');
   $a=['method'=>$method,'timeout'=>35,'headers'=>['Accept'=>'application/vnd.github+json','Authorization'=>'Bearer '.$this->token(),'X-GitHub-Api-Version'=>'2022-11-28','User-Agent'=>'WP-GitHub-Connect']];
@@ -147,13 +158,22 @@ final class WPGC_V1 {
   $work=trailingslashit(get_temp_dir()).'wpgc-restore-'.wp_generate_password(8,false,false);wp_mkdir_p($work);$z=new ZipArchive();if($z->open($e['backup'])!==true||!$z->extractTo($work))wp_die('Could not extract backup.');require_once ABSPATH.'wp-admin/includes/file.php';$stage=$e['target'].'.wpgc-restore';if(!copy_dir($work,$stage))wp_die('Could not stage backup.');$old=$e['target'].'.wpgc-before-rollback';if(file_exists($e['target']))@rename($e['target'],$old);if(!@rename($stage,$e['target'])){if(file_exists($old))@rename($old,$e['target']);wp_die('Rollback failed.');}$this->rm($old);$this->rm($work);wp_safe_redirect($this->url(['rolledback'=>1]));exit;
  }
  function page(){
-  $this->ok();if(isset($_GET['repo'])){$selected=sanitize_text_field(wp_unslash($_GET['repo']));if(preg_match('~^[\w.-]+/[\w.-]+$~',$selected))$this->patch(['repo'=>$selected]);}if(isset($_GET['branch'])){$selected_branch=sanitize_text_field(wp_unslash($_GET['branch']));if($selected_branch!=='')$this->patch(['branch'=>$selected_branch]);}$s=$this->s();echo '<div class="wrap wpgc-shell"><div class="wpgc-hero"><h1>WP GitHub Connect <span style="font-size:12px;opacity:.7">v1.2.2</span></h1><p>Your WordPress workspace, connected to GitHub. Manage code, commit changes and deploy with confidence.</p></div>';
+  $this->ok();if(isset($_GET['repo'])){$selected=sanitize_text_field(wp_unslash($_GET['repo']));if(preg_match('~^[\w.-]+/[\w.-]+$~',$selected))$this->patch(['repo'=>$selected]);}if(isset($_GET['branch'])){$selected_branch=sanitize_text_field(wp_unslash($_GET['branch']));if($selected_branch!=='')$this->patch(['branch'=>$selected_branch]);}$s=$this->s();echo '<div class="wrap wpgc-shell"><div class="wpgc-hero"><h1>WP GitHub Connect <span style="font-size:12px;opacity:.7">v1.3.0</span></h1><p>Your WordPress workspace, connected to GitHub. Manage code, commit changes and deploy with confidence.</p></div>';
   foreach(['saved'=>'Settings saved.','connected'=>'GitHub connected.','disconnected'=>'GitHub disconnected.','updated'=>'File committed.','created'=>'File created.','deleted'=>'File deleted.','deployed'=>'Deployment completed.','rolledback'=>'Backup restored.'] as $k=>$v)if(isset($_GET[$k]))$this->msg($v);
   echo '<section class="wpgc-card"><h2>1. GitHub connection</h2><p class="wpgc-muted">Register a GitHub OAuth App. Use this callback URL in your OAuth App settings:</p><code>'.esc_html($this->callback()).'</code>';
   $this->form('save_settings');echo '<table class="form-table"><tr><th>OAuth Client ID</th><td><input class="regular-text" name="client_id" value="'.esc_attr($s['client_id']).'"></td></tr><tr><th>OAuth Client Secret</th><td><input class="regular-text" type="password" name="client_secret" placeholder="'.($s['client_secret']?'Saved; enter to replace':'Client Secret').'"></td></tr><tr><th>Repository</th><td><input class="regular-text" name="repo" value="'.esc_attr($s['repo']).'" placeholder="owner/repository"></td></tr><tr><th>Branch</th><td><input class="regular-text" name="branch" value="'.esc_attr($s['branch']).'"></td></tr></table>';submit_button('Save settings');echo '</form></section>';
   if(!$this->token()){$authorize_link=wp_nonce_url($this->url(['wpgc_start_oauth'=>1]),'wpgc_start_oauth');echo '<section class="wpgc-card"><h2>Connection status</h2><p class="wpgc-muted">Your GitHub account is not connected. First save the OAuth Client ID and Client Secret, then click “Authorize GitHub” below.</p><p><a class="button button-primary" href="'.esc_url($authorize_link).'">Authorize GitHub</a></p><p class="description">This uses a direct, nonce-protected navigation instead of a form submission.</p></section></div>';return;}
   $user=$this->api('GET','/user');if(is_wp_error($user)){$this->msg('A token is saved, but GitHub could not verify the connection: '.$user->get_error_message(),'error');echo '<section class="wpgc-card"><strong>Connection needs attention</strong><p>Reconnect to GitHub to restore access.</p>';$this->form('connect');submit_button('Reconnect to GitHub','primary');echo '</form></section>'; }else{echo '<section class="wpgc-status"><img class="wpgc-avatar" src="'.esc_url($user['avatar_url']??''). '" alt=""><div class="wpgc-status-main"><div class="wpgc-status-title"><span class="wpgc-live"></span>Connected to GitHub</div><div class="wpgc-status-sub">Signed in as <strong>@'.esc_html($user['login']).'</strong>'.(!empty($user['name'])?' · '.esc_html($user['name']):'').'</div></div><span class="wpgc-pill">● Active</span></section>';$this->form('disconnect');submit_button('Disconnect account','secondary');echo '</form>';}
-  $repos=$this->api('GET','/user/repos?per_page=100&sort=updated&affiliation=owner,collaborator,organization_member');if(is_wp_error($repos))$this->msg($repos->get_error_message(),'error');else{echo '<section class="wpgc-card"><h2>2. Repository workspace</h2><form method="get"><input type="hidden" name="page" value="'.self::PAGE.'"><select name="repo">';foreach($repos as $r)echo '<option value="'.esc_attr($r['full_name']).'"'.selected($s['repo'],$r['full_name'],false).'>'.esc_html($r['full_name'].(!empty($r['private'])?' (private)':'')).'</option>';echo '</select> Branch <input name="branch" value="'.esc_attr($s['branch']).'" size="10"> Folder <input name="path" value="'.esc_attr(sanitize_text_field(wp_unslash($_GET['path']??''))).'" placeholder="root">';submit_button('Open repository','primary','submit',false);echo '</form>';}
+  $repos=$this->api_all('/user/repos?sort=updated&affiliation=owner,collaborator,organization_member');
+  if(is_wp_error($repos))$this->msg($repos->get_error_message(),'error');else{
+   echo '<section class="wpgc-card"><h2>2. Repository workspace</h2><p class="wpgc-muted">All repositories your authorized GitHub account can access are listed here, including private repositories when the OAuth app has the <code>repo</code> permission.</p><form method="get"><input type="hidden" name="page" value="'.self::PAGE.'"><select name="repo" required><option value="">Select a repository</option>';
+   foreach($repos as $r)echo '<option value="'.esc_attr($r['full_name']).'"'.selected($s['repo'],$r['full_name'],false).'>'.esc_html($r['full_name'].(!empty($r['private'])?' (private)':'')).'</option>';
+   echo '</select> Branch ';
+   $branches=$s['repo']?$this->api_all($this->rp().'/branches'): [];
+   if(is_wp_error($branches)){$this->msg($branches->get_error_message(),'error');echo '<input name="branch" value="'.esc_attr($s['branch']).'" size="18">';}
+   elseif($branches){echo '<select name="branch">';foreach($branches as $b)echo '<option value="'.esc_attr($b['name']).'"'.selected($s['branch'],$b['name'],false).'>'.esc_html($b['name']).'</option>';echo '</select>';}
+   else echo '<input name="branch" value="'.esc_attr($s['branch']).'" size="18" placeholder="main">';
+   echo ' Folder <input name="path" value="'.esc_attr(sanitize_text_field(wp_unslash($_GET['path']??''))).'" placeholder="root">';submit_button('Open repository','primary','submit',false);echo '</form>';}
   $repo=$s['repo'];$folder=sanitize_text_field(wp_unslash($_GET['path']??''));if($repo&&($rp=$this->rp())){$list=$this->api('GET',$rp.'/contents'.($folder?'/'.$this->ep($folder):'').'?ref='.rawurlencode($s['branch']));if(is_wp_error($list))$this->msg($list->get_error_message(),'error');elseif(is_array($list)){echo '<table class="widefat striped"><tr><th>File / Folder</th><th>Action</th></tr>';foreach($list as $x){echo '<tr><td>'.esc_html($x['name']).'</td><td>'.($x['type']==='dir'?'<a href="'.esc_url($this->url(['path'=>$x['path']])).'">Open</a>':'<a href="'.esc_url($this->url(['edit'=>$x['path']])).'">Read / Edit</a>').'</td></tr>';}echo '</table>';}
    $edit=$this->path(wp_unslash($_GET['edit']??''));if($edit&&!is_wp_error($edit)){$f=$this->api('GET',$rp.'/contents/'.$this->ep($edit).'?ref='.rawurlencode($s['branch']));if(!is_wp_error($f)&&isset($f['content'],$f['sha'])){$c=base64_decode(preg_replace('/\s+/','',$f['content']),true);if($c!==false&&strlen($c)<=self::MAX_FILE){echo '<h3>'.esc_html($edit).'</h3>';$this->form('save_file');echo '<input type="hidden" name="path" value="'.esc_attr($edit).'"><input type="hidden" name="sha" value="'.esc_attr($f['sha']).'"><textarea name="content" style="width:100%;min-height:350px;font:13px monospace">'.esc_textarea($c).'</textarea>';submit_button('Commit changes');echo '</form>';$this->form('delete_file');echo '<input type="hidden" name="path" value="'.esc_attr($edit).'"><input type="hidden" name="sha" value="'.esc_attr($f['sha']).'">';submit_button('Delete file','delete');echo '</form>';}}}
    echo '<h3>Create file</h3>';$this->form('create_file');echo '<input class="regular-text" name="new_path" placeholder="folder/new-file.txt" required><textarea name="content" style="width:100%;min-height:90px"></textarea>';submit_button('Create and commit');echo '</form>';
