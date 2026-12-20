@@ -44,7 +44,7 @@ All endpoints require the X-WPGC-Key header:
 * GET /manage/themes
 * GET /manage/audit
 
-The remote API in 0.4.0 is READ-ONLY. It does not install, delete, activate, deactivate or update plugins/themes, and it does not change WordPress settings. Those operations are available only to an authenticated WordPress administrator through the Remote Management admin page.
+The remote API remains READ-ONLY. It does not install, delete, activate, deactivate or update plugins/themes, and it does not change WordPress settings. Those operations are available only to an authenticated WordPress administrator through the Remote Management admin page.
 
 == Security ==
 
