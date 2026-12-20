@@ -124,7 +124,16 @@ final class WPGC_V1 {
   if (!WP_Filesystem() || !is_object($wp_filesystem)) { return new WP_Error('fs_unavailable','Could not initialize the WordPress filesystem for deployment.'); }
   $zip=wp_tempnam('wpgc.zip');file_put_contents($zip,$body);$work=trailingslashit(get_temp_dir()).'wpgc-'.wp_generate_password(10,false,false);wp_mkdir_p($work);$u=unzip_file($zip,$work);@unlink($zip);if(is_wp_error($u)){$this->rm($work);return $u;}
   $roots=glob($work.'/*',GLOB_ONLYDIR);if(!$roots||count($roots)!==1){$this->rm($work);return new WP_Error('archive','Unexpected GitHub archive layout.');}$src=$roots[0];
-  if($type==='plugin'){$valid=false;foreach(glob($src.'/*.php') as $f){$h=file_get_contents($f,false,null,0,8192);if(preg_match('/^[ \t\/*#@]*Plugin Name\s*:/mi',$h)){$valid=true;break;}}if(!$valid){$this->rm($work);return new WP_Error('plugin','Plugin Name header not found at repository root.');}}
+  if($type==='plugin'){
+   $valid=false;
+   $it=new RecursiveIteratorIterator(new RecursiveDirectoryIterator($src,FilesystemIterator::SKIP_DOTS));
+   foreach($it as $candidate){
+    if(!$candidate->isFile()||strtolower($candidate->getExtension())!=='php')continue;
+    $header=file_get_contents($candidate->getPathname(),false,null,0,8192);
+    if($header!==false&&stripos($header,'Plugin Name:')!==false){$src=dirname($candidate->getPathname());$valid=true;break;}
+   }
+   if(!$valid){$this->rm($work);return new WP_Error('plugin','Plugin Name header not found in the downloaded repository archive.');}
+  }
   else {if(!is_file($src.'/style.css')||!preg_match('/^[ \t\/*#@]*Theme Name\s*:/mi',file_get_contents($src.'/style.css',false,null,0,8192))){$this->rm($work);return new WP_Error('theme','Theme Name header not found in root style.css.');}}
   $b=$this->backup($target);if(is_wp_error($b)){$this->rm($work);return $b;}$stage=$target.'.wpgc-stage';if(!copy_dir($src,$stage)){$this->rm($stage);$this->rm($work);return new WP_Error('copy','Could not stage files.');}
   $old=$target.'.wpgc-old';if(file_exists($target)&&!@rename($target,$old)){$this->rm($stage);$this->rm($work);return new WP_Error('swap','Could not move existing destination.');}
