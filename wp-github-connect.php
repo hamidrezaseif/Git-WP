@@ -2,7 +2,7 @@
 /**
  * Plugin Name: WP GitHub Connect
  * Description: GitHub OAuth, repository file management, and WordPress plugin/theme deployment with backups and rollback.
- * Version: 1.0.1
+ * Version: 1.1.0
  * Requires at least: 6.2
  * Requires PHP: 7.4
  * Author: Hamidreza Seif
@@ -134,3 +134,6 @@ final class WPGC_V1 {
  }
 }
 new WPGC_V1();
+
+// Authenticated remote management API (WordPress REST API + Application Passwords).
+require_once plugin_dir_path(__FILE__) . 'includes/class-wpgc-remote-api.php';

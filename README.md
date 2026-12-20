@@ -1,6 +1,11 @@
-# WP GitHub Connect 1.0.1
+# WP GitHub Connect 1.1.0
 
 A WordPress admin plugin to connect to GitHub, read and write repository files, and deploy a selected branch to a WordPress plugin or theme directory.
+
+## What's new in 1.1.0
+- Adds an authenticated WordPress REST API for remote site status, plugin/theme management, and constrained plugin/theme file operations.
+- Uses WordPress Application Password authentication over HTTPS and capability checks.
+- Rejects hidden paths, traversal, and symlinks for file operations.
 
 ## What's new in 1.0.1
 - Clear animated connection status card with GitHub avatar and account login.
@@ -27,3 +32,7 @@ PHP ZipArchive must be enabled and WordPress must be able to write to its plugin
 The plugin creates a ZIP backup of an existing destination before replacing it. Backups are stored outside the public web root where the hosting layout permits, and rollback is available in the admin screen. Deploy only trusted code. Test on staging first. Database migrations, build pipelines, zero-downtime deployment, and automatic webhook deployment are not included.
 
 Tokens are encrypted using WordPress authentication salts. If salts change, reconnect GitHub.
+
+
+## Remote WordPress management API
+See [REMOTE-API.md](REMOTE-API.md) for authentication setup, endpoints, permissions, and operational limits. The API is available at `/wp-json/wpgc/v1` after the updated plugin is installed. It requires a dedicated WordPress administrator Application Password over HTTPS. Do not commit credentials to GitHub or share them in chat.
