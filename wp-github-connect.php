@@ -2,7 +2,7 @@
 /**
  * Plugin Name: WP GitHub Connect
  * Description: GitHub OAuth, repository file management, and WordPress plugin/theme deployment with backups and rollback.
- * Version: 1.1.1
+ * Version: 1.1.2
  * Requires at least: 6.2
  * Requires PHP: 7.4
  * Author: Hamidreza Seif
@@ -134,7 +134,7 @@ final class WPGC_V1 {
   $work=trailingslashit(get_temp_dir()).'wpgc-restore-'.wp_generate_password(8,false,false);wp_mkdir_p($work);$z=new ZipArchive();if($z->open($e['backup'])!==true||!$z->extractTo($work))wp_die('Could not extract backup.');require_once ABSPATH.'wp-admin/includes/file.php';$stage=$e['target'].'.wpgc-restore';if(!copy_dir($work,$stage))wp_die('Could not stage backup.');$old=$e['target'].'.wpgc-before-rollback';if(file_exists($e['target']))@rename($e['target'],$old);if(!@rename($stage,$e['target'])){if(file_exists($old))@rename($old,$e['target']);wp_die('Rollback failed.');}$this->rm($old);$this->rm($work);wp_safe_redirect($this->url(['rolledback'=>1]));exit;
  }
  function page(){
-  $this->ok();if(isset($_GET['repo'])){$selected=sanitize_text_field(wp_unslash($_GET['repo']));if(preg_match('~^[\w.-]+/[\w.-]+$~',$selected))$this->patch(['repo'=>$selected]);}if(isset($_GET['branch'])){$selected_branch=sanitize_text_field(wp_unslash($_GET['branch']));if($selected_branch!=='')$this->patch(['branch'=>$selected_branch]);}$s=$this->s();echo '<div class="wrap wpgc-shell"><div class="wpgc-hero"><h1>WP GitHub Connect <span style="font-size:12px;opacity:.7">v1.1.1</span></h1><p>Your WordPress workspace, connected to GitHub. Manage code, commit changes and deploy with confidence.</p></div>';
+  $this->ok();if(isset($_GET['repo'])){$selected=sanitize_text_field(wp_unslash($_GET['repo']));if(preg_match('~^[\w.-]+/[\w.-]+$~',$selected))$this->patch(['repo'=>$selected]);}if(isset($_GET['branch'])){$selected_branch=sanitize_text_field(wp_unslash($_GET['branch']));if($selected_branch!=='')$this->patch(['branch'=>$selected_branch]);}$s=$this->s();echo '<div class="wrap wpgc-shell"><div class="wpgc-hero"><h1>WP GitHub Connect <span style="font-size:12px;opacity:.7">v1.1.2</span></h1><p>Your WordPress workspace, connected to GitHub. Manage code, commit changes and deploy with confidence.</p></div>';
   foreach(['saved'=>'Settings saved.','connected'=>'GitHub connected.','disconnected'=>'GitHub disconnected.','updated'=>'File committed.','created'=>'File created.','deleted'=>'File deleted.','deployed'=>'Deployment completed.','rolledback'=>'Backup restored.'] as $k=>$v)if(isset($_GET[$k]))$this->msg($v);
   echo '<section class="wpgc-card"><h2>1. GitHub connection</h2><p class="wpgc-muted">Register a GitHub OAuth App. Use this callback URL in your OAuth App settings:</p><code>'.esc_html($this->callback()).'</code>';
   $this->form('save_settings');echo '<table class="form-table"><tr><th>OAuth Client ID</th><td><input class="regular-text" name="client_id" value="'.esc_attr($s['client_id']).'"></td></tr><tr><th>OAuth Client Secret</th><td><input class="regular-text" type="password" name="client_secret" placeholder="'.($s['client_secret']?'Saved; enter to replace':'Client Secret').'"></td></tr><tr><th>Repository</th><td><input class="regular-text" name="repo" value="'.esc_attr($s['repo']).'" placeholder="owner/repository"></td></tr><tr><th>Branch</th><td><input class="regular-text" name="branch" value="'.esc_attr($s['branch']).'"></td></tr></table>';submit_button('Save settings');echo '</form></section>';
