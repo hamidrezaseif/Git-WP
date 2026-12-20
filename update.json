@@ -4,6 +4,5 @@
   "url": "https://github.com/hamidrezaseif/Git-WP",
   "requires": "6.2",
   "requires_php": "7.4",
-  "tested": "6.9",
   "changelog": "0.4.1: Added native WordPress update notifications and in-place updates from the GitHub release branch."
 }
