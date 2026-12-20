@@ -2,7 +2,7 @@
 /**
  * Plugin Name: WP GitHub Connect
  * Description: GitHub repository editor, WordPress file manager, and installed plugin inventory.
- * Version: 0.3.1
+ * Version: 0.4.0
  * Requires at least: 6.2
  * Requires PHP: 7.4
  * Author: Hamidreza Seif
@@ -388,4 +388,4 @@ final class WP_GitHub_Connect_V031 {
     }
 
 }
-new WP_GitHub_Connect_V031();
+new WP_GitHub_Connect_V031();\n\nrequire_once __DIR__ . '/includes/class-wpgc-remote-manager.php';
