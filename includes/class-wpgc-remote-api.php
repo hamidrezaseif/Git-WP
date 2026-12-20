@@ -108,7 +108,8 @@ final class WPGC_Remote_API {
         }
 
         return rest_ensure_response([
-            'connected' => true,
+            'connected' => !empty($settings['token']) && !empty($settings['repo']),
+            'github_connected' => !empty($settings['token']) && !empty($settings['repo']),
             'repository' => sanitize_text_field((string) ($settings['repo'] ?? '')),
             'branch' => sanitize_text_field((string) ($settings['branch'] ?? 'main')),
             'site_url' => site_url(),
@@ -123,7 +124,7 @@ final class WPGC_Remote_API {
                 'install_themes' => current_user_can('install_themes'),
                 'edit_plugins' => current_user_can('edit_plugins'),
             ],
-            'api_version' => '1.3.1',
+            'api_version' => '1.3.2',
         ]);
     }
 

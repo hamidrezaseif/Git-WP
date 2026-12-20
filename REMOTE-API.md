@@ -16,7 +16,7 @@ All endpoints require an authenticated user with `manage_options`. Individual ac
 
 ## ChatGPT Action / Executor
 
-The repository includes an OpenAPI 3.1 contract at `openapi/chatgpt-action.yaml`, preconfigured for `https://karajkilid.ir/wp-json/wpgc/v1`. Import it into a Custom GPT Action and select HTTP Basic authentication. Use a dedicated WordPress administrator username and Application Password. Never paste credentials into chat or commit them to GitHub. Start with `GET /status` and `GET /plugins` before permitting writes.
+The repository includes a reusable OpenAPI 3.1 contract at `openapi/chatgpt-action.yaml`. Before importing it into a Custom GPT Action, replace `YOUR-SITE.example` with the target site's HTTPS hostname. Select HTTP Basic authentication and use a dedicated WordPress administrator username and Application Password. Each site must have its own Action configuration and credentials. Never paste credentials into chat or commit them to GitHub. Start with `GET /status`, `GET /plugins`, and `GET /themes` before permitting writes.
 
 `POST /deploy` deploys the repository and branch already selected in WP GitHub Connect settings. It validates the plugin/theme package and uses the existing backup-before-deploy path. It does not accept arbitrary repository URLs.
 
@@ -59,4 +59,4 @@ The API only deletes regular files, not directories. Deployments made through th
 - This API is not enabled for anonymous requests; WordPress Application Password authentication over HTTPS is required.
 - WordPress.org install/update operations require outbound network access and writable plugin/theme directories.
 - Custom GitHub repository deployment continues to use the existing Deploy screen.
-- The API implementation has been committed to the feature branch but has **not** yet been installed or tested on karajkilid.ir. A live test is required before relying on it for production changes.
+- The API implementation must be tested on a staging site before production use. This repository does not imply that any customer site has been connected, deployed to, or tested.
