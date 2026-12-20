@@ -1,9 +1,9 @@
 {
-  "version": "1.3.0",
-  "package": "https://github.com/hamidrezaseif/Git-WP/releases/download/v1.3.0/wp-github-connect.zip",
+  "version": "1.3.1",
+  "package": "https://github.com/hamidrezaseif/Git-WP/releases/download/v1.3.1/wp-github-connect.zip",
   "url": "https://github.com/hamidrezaseif/Git-WP",
   "requires": "6.2",
   "requires_php": "7.4",
   "tested": "6.9",
-  "changelog": "1.3.0: Paginate accessible GitHub repositories and branches and allow each WordPress site owner to select repositories and branches from their own authorized GitHub account."
+  "changelog": "1.3.1: Expose selected repository and branch in authenticated status and block production deployment unless the exact expected repository and branch are selected. Expand setup, security, and troubleshooting documentation."
 }

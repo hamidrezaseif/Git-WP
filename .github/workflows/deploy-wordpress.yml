@@ -74,6 +74,26 @@ jobs:
             exit 1
           }
 
+          # Back up the REST API class too; status identity fields are implemented there.
+          curl --silent --show-error --fail \
+            --user "$WP_USER:$WP_APP_PASSWORD" \
+            --get --data-urlencode "area=plugins" \
+            --data-urlencode "path=wp-github-connect/includes/class-wpgc-remote-api.php" \
+            "$WP_API_BASE/files" --output /tmp/wpgc-api-original.json
+          jq -e '.content | type == "string"' /tmp/wpgc-api-original.json >/dev/null
+          API_BACKUP_PATH="wp-github-connect/includes/class-wpgc-remote-api.php.predeploy-${GITHUB_SHA:0:8}.bak"
+          jq -n --arg area "plugins" --arg path "$API_BACKUP_PATH" \
+            --rawfile content <(jq -r '.content' /tmp/wpgc-api-original.json) \
+            '{area:$area,path:$path,content:$content}' > /tmp/wpgc-api-backup.json
+          CODE="$(curl --silent --show-error --output /tmp/wpgc-api-backup-response.json --write-out '%{http_code}' \
+            --user "$WP_USER:$WP_APP_PASSWORD" --header "Content-Type: application/json" \
+            --request PUT --data-binary @/tmp/wpgc-api-backup.json "$WP_API_BASE/files" || true)"
+          test "$CODE" = "200" && jq -e '.success == true' /tmp/wpgc-api-backup-response.json >/dev/null || {
+            cat /tmp/wpgc-api-backup-response.json || true
+            echo "::error::Could not create a pre-deploy copy of the REST API class"
+            exit 1
+          }
+
           jq -n --arg area "plugins" --arg path "wp-github-connect/wp-github-connect.php" \
             --rawfile content /tmp/wp-github-connect.php \
             '{area:$area,path:$path,content:$content}' > /tmp/wpgc-bootstrap.json
@@ -84,6 +104,19 @@ jobs:
           cat /tmp/wpgc-bootstrap-response.json || true
           test "$CODE" = "200" && jq -e '.success == true' /tmp/wpgc-bootstrap-response.json >/dev/null || {
             echo "::error::Could not update the installed deployment runner"
+            exit 1
+          }
+
+          jq -n --arg area "plugins" --arg path "wp-github-connect/includes/class-wpgc-remote-api.php" \
+            --rawfile content <(curl --silent --show-error --fail --location \
+              "https://raw.githubusercontent.com/hamidrezaseif/Git-WP/${GITHUB_SHA}/includes/class-wpgc-remote-api.php") \
+            '{area:$area,path:$path,content:$content}' > /tmp/wpgc-api-bootstrap.json
+          CODE="$(curl --silent --show-error --output /tmp/wpgc-api-bootstrap-response.json --write-out '%{http_code}' \
+            --user "$WP_USER:$WP_APP_PASSWORD" --header "Content-Type: application/json" \
+            --request PUT --data-binary @/tmp/wpgc-api-bootstrap.json "$WP_API_BASE/files" || true)"
+          test "$CODE" = "200" && jq -e '.success == true' /tmp/wpgc-api-bootstrap-response.json >/dev/null || {
+            cat /tmp/wpgc-api-bootstrap-response.json || true
+            echo "::error::Could not update the installed REST API class"
             exit 1
           }
 
@@ -106,12 +139,18 @@ jobs:
               http_response_code(404);
               exit;
           }
-          $target = __DIR__ . '/wp-github-connect.php';
+          $targets = [__DIR__ . '/wp-github-connect.php', __DIR__ . '/includes/class-wpgc-remote-api.php'];
           $supported = function_exists('opcache_invalidate');
-          $invalidated = $supported ? opcache_invalidate($target, true) : false;
+          $results = [];
+          if ($supported) {
+              foreach ($targets as $target) {
+                  $results[$target] = opcache_invalidate($target, true);
+              }
+          }
+          $invalidated = $supported && !in_array(false, $results, true);
           @unlink(__FILE__);
           header('Content-Type: application/json');
-          echo json_encode(['opcache_supported' => $supported, 'invalidated' => $invalidated]);
+          echo json_encode(['opcache_supported' => $supported, 'invalidated' => $invalidated, 'files' => $results]);
           PHP
           sed -i "s/__TOKEN__/$TOKEN/" /tmp/wpgc-opcache-reset.php
 
@@ -135,6 +174,28 @@ jobs:
             echo "::error::PHP OPcache did not confirm invalidation of the updated deployer"
             exit 1
           }
+      - name: Verify selected repository and branch before deployment
+        shell: bash
+        env:
+          WP_USER: ${{ secrets.WPGC_WP_USERNAME }}
+          WP_APP_PASSWORD: ${{ secrets.WPGC_WP_APP_PASSWORD }}
+          WP_API_BASE: https://karajkilid.ir/wp-json/wpgc/v1
+          EXPECTED_REPOSITORY: hamidrezaseif/Git-WP
+          EXPECTED_BRANCH: main
+        run: |
+          set -euo pipefail
+          CODE="$(curl --silent --show-error --output /tmp/wpgc-identity.json --write-out '%{http_code}' \
+            --user "$WP_USER:$WP_APP_PASSWORD" "$WP_API_BASE/status" || true)"
+          echo "WordPress identity check HTTP: $CODE"
+          cat /tmp/wpgc-identity.json || true
+          test "$CODE" = "200" || { echo "::error::Could not verify selected GitHub repository"; exit 1; }
+          jq -e --arg repo "$EXPECTED_REPOSITORY" --arg branch "$EXPECTED_BRANCH" \
+            '.connected == true and .repository == $repo and .branch == $branch' \
+            /tmp/wpgc-identity.json >/dev/null || {
+              echo "::error::Deployment blocked: WordPress is not configured for the expected repository and branch."
+              exit 1
+            }
+
       - name: Deploy selected GitHub repository and branch
         shell: bash
         env:
@@ -152,7 +213,9 @@ jobs:
           echo "WordPress deploy HTTP: $CODE"
           cat /tmp/wpgc-deploy.json || true
           test "$CODE" = "200" || { echo "::error::WordPress deployment endpoint returned HTTP $CODE"; exit 1; }
-          grep -q '"success"[[:space:]]*:[[:space:]]*true' /tmp/wpgc-deploy.json || {
-            echo "::error::WordPress did not confirm successful deployment"
-            exit 1
-          }
+          jq -e --arg repo "hamidrezaseif/Git-WP" --arg branch "main" \
+            '.success == true and .repository == $repo and .branch == $branch' \
+            /tmp/wpgc-deploy.json >/dev/null || {
+              echo "::error::WordPress did not confirm deployment from the expected repository and branch"
+              exit 1
+            }

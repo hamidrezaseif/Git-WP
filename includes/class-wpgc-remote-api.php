@@ -102,8 +102,15 @@ final class WPGC_Remote_API {
     }
 
     public static function status() {
+        $settings = get_option('wpgc_v1_settings', []);
+        if (!is_array($settings)) {
+            $settings = [];
+        }
+
         return rest_ensure_response([
             'connected' => true,
+            'repository' => sanitize_text_field((string) ($settings['repo'] ?? '')),
+            'branch' => sanitize_text_field((string) ($settings['branch'] ?? 'main')),
             'site_url' => site_url(),
             'home_url' => home_url(),
             'wordpress' => get_bloginfo('version'),
@@ -116,7 +123,7 @@ final class WPGC_Remote_API {
                 'install_themes' => current_user_can('install_themes'),
                 'edit_plugins' => current_user_can('edit_plugins'),
             ],
-            'api_version' => '1.2.0',
+            'api_version' => '1.3.1',
         ]);
     }
 
