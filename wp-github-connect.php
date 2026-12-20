@@ -2,7 +2,7 @@
 /**
  * Plugin Name: WP GitHub Connect
  * Description: GitHub OAuth, repository file management, and WordPress plugin/theme deployment with backups and rollback.
- * Version: 1.0.0
+ * Version: 1.0.1
  * Requires at least: 6.2
  * Requires PHP: 7.4
  * Author: Hamidreza Seif
