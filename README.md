@@ -1,9 +1,14 @@
-# WP GitHub Connect 1.0.0
+# WP GitHub Connect 1.0.1
 
 A WordPress admin plugin to connect to GitHub, read and write repository files, and deploy a selected branch to a WordPress plugin or theme directory.
 
+## What's new in 1.0.1
+- Clear animated connection status card with GitHub avatar and account login.
+- Refreshed admin interface with responsive cards, improved forms, tables, buttons and editor styling.
+- Connection status is verified against the GitHub API; stale/invalid tokens are shown as needing attention.
+
 ## Features
-- GitHub OAuth login (no manually pasted personal access token).
+- GitHub OAuth login.
 - Browse repositories accessible to the authorized GitHub account, including private repositories.
 - Browse folders; read, create, edit, and delete text files; commit changes directly to GitHub.
 - Deploy a selected branch as a WordPress plugin or theme.
@@ -11,7 +16,7 @@ A WordPress admin plugin to connect to GitHub, read and write repository files, 
 
 ## Setup
 1. Create a GitHub OAuth App in GitHub Developer Settings.
-2. Copy the exact Authorization callback URL shown on the WordPress plugin settings page into the OAuth App.
+2. Copy the exact Redirect URI shown on the WordPress plugin settings page into the OAuth App.
 3. Save the OAuth Client ID and Client Secret in WordPress > GitHub Connect.
 4. Click Connect to GitHub and authorize repository access.
 5. Select the repository and branch.
@@ -19,6 +24,6 @@ A WordPress admin plugin to connect to GitHub, read and write repository files, 
 ## Deployment requirements
 PHP ZipArchive must be enabled and WordPress must be able to write to its plugin/theme directories. A plugin repository must have a PHP file with a Plugin Name header at its root. A theme repository must have a root style.css containing Theme Name. The deployment target folder is chosen in WordPress.
 
-The plugin creates a ZIP backup of an existing destination before replacing it. Backups are stored in uploads/wpgc-private-backups and rollback is available in the admin screen. Deploy only trusted code. Test on staging first. Database migrations, build pipelines, zero-downtime deployment, and automatic webhook deployment are not included in 1.0.0.
+The plugin creates a ZIP backup of an existing destination before replacing it. Backups are stored outside the public web root where the hosting layout permits, and rollback is available in the admin screen. Deploy only trusted code. Test on staging first. Database migrations, build pipelines, zero-downtime deployment, and automatic webhook deployment are not included.
 
 Tokens are encrypted using WordPress authentication salts. If salts change, reconnect GitHub.
