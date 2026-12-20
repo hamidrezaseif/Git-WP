@@ -1,0 +1,294 @@
+openapi: 3.1.0
+info:
+  title: WP GitHub Connect Remote API
+  version: 1.3.3
+  description: Authenticated remote administration for one WordPress site. Use HTTPS and a dedicated WordPress Application Password.
+servers:
+  - url: https://karajkilid.ir/wp-json/wpgc/v1
+security:
+  - basicAuth: []
+components:
+  securitySchemes:
+    basicAuth:
+      type: http
+      scheme: basic
+  schemas:
+    CoreUpdateRequest:
+      type: object
+      required: [target_version, confirm]
+      properties:
+        target_version:
+          type: string
+          description: Exact version returned by GET /core.
+        confirm:
+          type: boolean
+          const: true
+          description: Explicitly confirms that a complete files-and-database backup has been created and verified.
+paths:
+  /status:
+    get:
+      operationId: getSiteStatus
+      summary: Get WordPress and GitHub connection status
+      responses:
+        '200':
+          description: Site status
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /core:
+    get:
+      operationId: getCoreStatus
+      summary: Check installed WordPress version and available core updates
+      description: Read-only preflight. Does not update WordPress or create a backup.
+      responses:
+        '200':
+          description: Core status and available updates
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  current_version: { type: string }
+                  php_version: { type: string }
+                  locale: { type: string }
+                  updates:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        version: { type: string }
+                        response: { type: string }
+                        locale: { type: string }
+                  automatic_backup: { type: boolean, const: false }
+                  backup_warning: { type: string }
+  /core/update:
+    post:
+      operationId: updateWordPressCore
+      summary: Update WordPress core to a version offered by WordPress
+      description: Only use after reviewing GET /core and confirming a complete off-site files-and-database backup. This endpoint does not create backups or guarantee rollback. Multisite is not supported.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CoreUpdateRequest'
+      responses:
+        '200':
+          description: Update result
+        '400':
+          description: Confirmation or version invalid
+        '403':
+          description: Insufficient capability
+        '409':
+          description: Update unavailable or unsupported installation
+  /plugins:
+    get:
+      operationId: listPlugins
+      summary: List installed plugins
+      responses:
+        '200': { description: Plugin list }
+  /plugins/install:
+    post:
+      operationId: installPlugin
+      summary: Install plugin from WordPress.org
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [slug]
+              properties:
+                slug: { type: string }
+      responses:
+        '200': { description: Install result }
+  /plugins/activate:
+    post:
+      operationId: activatePlugin
+      summary: Activate an installed plugin
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [plugin]
+              properties:
+                plugin: { type: string }
+      responses:
+        '200': { description: Activation result }
+  /plugins/deactivate:
+    post:
+      operationId: deactivatePlugin
+      summary: Deactivate an installed plugin
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [plugin]
+              properties:
+                plugin: { type: string }
+      responses:
+        '200': { description: Deactivation result }
+  /plugins/update:
+    post:
+      operationId: updatePlugin
+      summary: Update an installed plugin
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [plugin]
+              properties:
+                plugin: { type: string }
+      responses:
+        '200': { description: Update result }
+  /plugins/delete:
+    post:
+      operationId: deletePlugin
+      summary: Delete an inactive plugin
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [plugin]
+              properties:
+                plugin: { type: string }
+      responses:
+        '200': { description: Delete result }
+  /themes:
+    get:
+      operationId: listThemes
+      summary: List installed themes
+      responses:
+        '200': { description: Theme list }
+  /themes/install:
+    post:
+      operationId: installTheme
+      summary: Install theme from WordPress.org
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [slug]
+              properties:
+                slug: { type: string }
+      responses:
+        '200': { description: Install result }
+  /themes/activate:
+    post:
+      operationId: activateTheme
+      summary: Activate an installed theme
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [stylesheet]
+              properties:
+                stylesheet: { type: string }
+      responses:
+        '200': { description: Activation result }
+  /themes/update:
+    post:
+      operationId: updateTheme
+      summary: Update an installed theme
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [stylesheet]
+              properties:
+                stylesheet: { type: string }
+      responses:
+        '200': { description: Update result }
+  /themes/delete:
+    post:
+      operationId: deleteTheme
+      summary: Delete an inactive theme
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [stylesheet]
+              properties:
+                stylesheet: { type: string }
+      responses:
+        '200': { description: Delete result }
+  /deploy:
+    post:
+      operationId: deployGitHubPackage
+      summary: Deploy the selected GitHub repository and branch
+      description: Deploys a validated plugin or theme package and creates the existing package backup.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [type, slug]
+              properties:
+                type: { type: string, enum: [plugin, theme] }
+                slug: { type: string }
+      responses:
+        '200': { description: Deployment result }
+  /files:
+    get:
+      operationId: readManagedFile
+      summary: Read a text file in plugins or themes
+      parameters:
+        - in: query
+          name: area
+          required: true
+          schema: { type: string, enum: [plugins, themes] }
+        - in: query
+          name: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: File content }
+    put:
+      operationId: writeManagedFile
+      summary: Write a text file in plugins or themes
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [area, path, content]
+              properties:
+                area: { type: string, enum: [plugins, themes] }
+                path: { type: string }
+                content: { type: string }
+      responses:
+        '200': { description: Write result }
+    delete:
+      operationId: deleteManagedFile
+      summary: Delete a regular file in plugins or themes
+      parameters:
+        - in: query
+          name: area
+          required: true
+          schema: { type: string, enum: [plugins, themes] }
+        - in: query
+          name: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Delete result }

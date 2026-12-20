@@ -1,9 +1,9 @@
 {
-  "version": "1.3.1",
-  "package": "https://github.com/hamidrezaseif/Git-WP/releases/download/v1.3.1/wp-github-connect.zip",
+  "version": "1.4.0",
+  "package": "https://github.com/hamidrezaseif/Git-WP/releases/download/v1.4.0/wp-github-connect.zip",
   "url": "https://github.com/hamidrezaseif/Git-WP",
   "requires": "6.2",
   "requires_php": "7.4",
   "tested": "6.9",
-  "changelog": "1.3.1: Expose selected repository and branch in authenticated status and block production deployment unless the exact expected repository and branch are selected. Expand setup, security, and troubleshooting documentation."
+  "changelog": "1.4.0: Add authenticated stateless MCP management endpoint, site/plugin/theme/file tools, core update preflight and guarded update, rate limiting, audit logging, and maintenance-mode cleanup."
 }

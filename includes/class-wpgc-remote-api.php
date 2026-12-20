@@ -30,6 +30,20 @@ final class WPGC_Remote_API {
                 'slug' => ['required' => true, 'type' => 'string'],
             ],
         ]);
+        register_rest_route(self::NS, '/core', [
+            'methods' => 'GET',
+            'callback' => [__CLASS__, 'core_status'],
+            'permission_callback' => [__CLASS__, 'permission'],
+        ]);
+        register_rest_route(self::NS, '/core/update', [
+            'methods' => 'POST',
+            'callback' => [__CLASS__, 'core_update'],
+            'permission_callback' => [__CLASS__, 'permission'],
+            'args' => [
+                'target_version' => ['required' => true, 'type' => 'string'],
+                'confirm' => ['required' => true, 'type' => 'boolean'],
+            ],
+        ]);
         register_rest_route(self::NS, '/plugins', [
             'methods' => 'GET',
             'callback' => [__CLASS__, 'plugins'],
@@ -124,7 +138,7 @@ final class WPGC_Remote_API {
                 'install_themes' => current_user_can('install_themes'),
                 'edit_plugins' => current_user_can('edit_plugins'),
             ],
-            'api_version' => '1.3.2',
+            'api_version' => '1.4.0',
         ]);
     }
 
@@ -156,6 +170,73 @@ final class WPGC_Remote_API {
             'backup_created' => !empty($latest['backup']),
             'repository' => sanitize_text_field((string) ($settings['repo'] ?? '')),
             'branch' => sanitize_text_field((string) ($settings['branch'] ?? 'main')),
+        ]);
+    }
+
+    public static function core_status() {
+        self::load_admin_apis();
+        wp_version_check([], true);
+        $updates = get_core_updates(['dismissed' => false, 'available' => true]);
+        $available = [];
+        if (is_array($updates)) {
+            foreach ($updates as $update) {
+                if (is_object($update) && !empty($update->version) && !empty($update->response) && $update->response !== 'latest') {
+                    $available[] = [
+                        'version' => sanitize_text_field((string) $update->version),
+                        'response' => sanitize_key((string) $update->response),
+                        'locale' => sanitize_text_field((string) ($update->locale ?? get_locale())),
+                    ];
+                }
+            }
+        }
+        return rest_ensure_response([
+            'current_version' => get_bloginfo('version'),
+            'php_version' => PHP_VERSION,
+            'locale' => get_locale(),
+            'multisite' => is_multisite(),
+            'updates' => $available,
+            'automatic_backup' => false,
+            'backup_warning' => 'This endpoint does not back up WordPress files or the database. Create and verify a complete off-site backup before updating.',
+        ]);
+    }
+
+    public static function core_update($request) {
+        if (!current_user_can('update_core')) return self::error('forbidden', 'Missing update_core capability.', 403);
+        if (!$request->get_param('confirm')) return self::error('confirmation_required', 'Set confirm=true only after creating and verifying a complete files-and-database backup.', 400);
+        if (is_multisite()) return self::error('multisite_not_supported', 'Multisite core updates are not supported by this endpoint.', 409);
+        if (defined('DISALLOW_FILE_MODS') && DISALLOW_FILE_MODS) return self::error('file_modifications_disabled', 'WordPress file modifications are disabled.', 409);
+        self::load_admin_apis();
+        $target = sanitize_text_field((string) $request->get_param('target_version'));
+        if (!$target || !preg_match('/^\d+\.\d+(?:\.\d+)?(?:-[a-z0-9.-]+)?$/i', $target)) return self::error('invalid_version', 'A valid target_version is required.');
+        wp_version_check([], true);
+        $updates = get_core_updates(['dismissed' => false, 'available' => true]);
+        $selected = null;
+        if (is_array($updates)) foreach ($updates as $update) {
+            if (is_object($update) && !empty($update->version) && hash_equals($target, (string) $update->version) && !empty($update->response) && $update->response !== 'latest') {
+                $selected = $update;
+                break;
+            }
+        }
+        if (!$selected) return self::error('update_not_available', 'That version is not currently offered by WordPress. Run GET /core again.', 409);
+        if (!class_exists('Core_Upgrader')) return self::error('upgrader_unavailable', 'WordPress Core_Upgrader is unavailable.', 503);
+        $previous = get_bloginfo('version');
+        if (function_exists('maintenance_mode')) maintenance_mode(true);
+        $upgrader = new Core_Upgrader(new Automatic_Upgrader_Skin());
+        try {
+            $result = $upgrader->upgrade($selected);
+        } catch (Throwable $exception) {
+            $result = new WP_Error('core_update_exception', 'Core update failed: ' . $exception->getMessage(), ['status' => 500]);
+        } finally {
+            if (function_exists('maintenance_mode')) maintenance_mode(false);
+        }
+        if (is_wp_error($result)) return $result;
+        if (!$result) return self::error('core_update_failed', 'Core update failed. Inspect WordPress update logs and site health.', 500);
+        return rest_ensure_response([
+            'success' => true,
+            'previous_version' => $previous,
+            'target_version' => $target,
+            'backup_created' => false,
+            'notice' => 'Core files updated. Verify the site and complete any database upgrade prompt in wp-admin.',
         ]);
     }
 
@@ -385,5 +466,3 @@ final class WPGC_Remote_API {
         return rest_ensure_response(['success' => true, 'path' => $relative, 'deleted' => true]);
     }
 }
-
-WPGC_Remote_API::boot();

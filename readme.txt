@@ -4,7 +4,7 @@ Tags: github, git, deployment, developer-tools
 Requires at least: 6.2
 Tested up to: 6.9
 Requires PHP: 7.4
-Stable tag: 1.3.2
+Stable tag: 1.4.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -21,7 +21,7 @@ Features:
 * Deploy a selected branch as a WordPress plugin or theme.
 * Back up existing deployment targets and roll back to a previous backup.
 * Install, activate, deactivate, update, and delete supported plugins and themes.
-* Authenticated REST API for supported remote management operations.
+* Authenticated REST API and stateless MCP endpoint for remote management operations.
 
 == Installation ==
 
@@ -46,6 +46,13 @@ Each site owner supplies and controls their own OAuth App credentials. Never sha
 Deploy trusted code only. Test on staging and keep a full site backup. Deployment does not run database migrations or build pipelines. See the repository README and REMOTE-API.md for setup, security notes, supported endpoints, and limitations.
 
 == Changelog ==
+
+= 1.4.0 =
+* Add a native authenticated Streamable HTTP MCP endpoint for compatible AI clients.
+* Expose tools for site/core status, plugin/theme management, GitHub package deployment, and managed file operations.
+* Require explicit confirmation for all MCP write operations and document backup requirements.
+* Add legacy MCP protocol compatibility and ensure maintenance mode is cleared after core update errors.
+
 
 = 1.3.2 =
 * Align the documented architecture with plugin-native deployment and WordPress-side management.
