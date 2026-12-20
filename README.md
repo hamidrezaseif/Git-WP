@@ -7,6 +7,7 @@ WP GitHub Connect is a self-hosted WordPress plugin. Each WordPress administrato
 - **Repository:** https://github.com/hamidrezaseif/Git-WP
 - **License:** GPL-2.0-or-later
 - **Latest release:** https://github.com/hamidrezaseif/Git-WP/releases
+- **Multi-site:** Each WordPress site owner connects their own GitHub account and configures their own site-specific ChatGPT Action credentials.
 - **Requirements:** WordPress 6.2+, PHP 7.4+, PHP ZipArchive, HTTPS, and writable plugin/theme directories.
 
 > **Production warning:** This plugin can write code to your WordPress installation and commit changes to GitHub. Only connect repositories you trust. Take a site backup and test on staging before deploying.
@@ -117,6 +118,21 @@ The OAuth flow requests `repo` and `read:user`. GitHub only returns repositories
 
 **The saved token no longer works**
 - Reconnect GitHub. This can happen after WordPress authentication salts are changed or the token is revoked.
+
+## Connect ChatGPT to any WordPress site
+
+The OpenAPI contract in `openapi/chatgpt-action.yaml` is a reusable template, not tied to a developer-owned site.
+
+1. Install and activate WP GitHub Connect on the target WordPress site.
+2. Connect that site's owner's GitHub account and select the repository and branch to deploy.
+3. Create a dedicated WordPress administrator account for automation, then generate an Application Password for it.
+4. Copy `openapi/chatgpt-action.yaml` into a Custom GPT Action and replace `YOUR-SITE.example` with that site's exact HTTPS hostname.
+5. Configure HTTP Basic authentication in the Action using the dedicated WordPress username and Application Password. Do not paste credentials into chat or store them in Git.
+6. Test read-only operations first: `getSiteStatus`, `listPlugins`, and `listThemes`. Only then enable write operations.
+
+Each site needs its own Action configuration and credentials. Do not reuse one site's Application Password on another site. Revoke the password when access is no longer needed.
+
+The generic GitHub Actions workflow can also be used for manual deployments. Configure repository variable `WPGC_WP_API_BASE` (for example, `https://your-site.example/wp-json/wpgc/v1`) and repository secrets `WPGC_WP_USERNAME` and `WPGC_WP_APP_PASSWORD`. The workflow checks the exact repository and branch before it deploys, and requires WordPress to confirm a backup. It contains no fixed customer domain or customer credential.
 
 ## Roadmap / not included yet
 
