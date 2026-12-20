@@ -1,0 +1,35 @@
+name: Build installable WordPress plugin
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  package-and-release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Build canonical plugin ZIP
+        shell: bash
+        run: |
+          set -euo pipefail
+          VERSION="${GITHUB_REF_NAME#v}"
+          mkdir -p build/wp-github-connect
+          rsync -a --exclude='.git' --exclude='.github' --exclude='build' ./ build/wp-github-connect/
+          cd build
+          zip -qr wp-github-connect.zip wp-github-connect
+          unzip -l wp-github-connect.zip
+          test -f wp-github-connect/wp-github-connect.php
+          grep -q "Version: ${VERSION}" wp-github-connect/wp-github-connect.php
+      - name: Publish versioned release asset
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_name }}
+          name: WP GitHub Connect ${{ github.ref_name }}
+          generate_release_notes: true
+          files: build/wp-github-connect.zip
