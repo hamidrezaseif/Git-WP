@@ -1,0 +1,206 @@
+openapi: 3.1.0
+info:
+  title: WP GitHub Connect — Karaj Kilid Executor
+  version: 1.2.0
+  description: >-
+    Authenticated remote management for WordPress. Use a dedicated administrator
+    account and Application Password over HTTPS. Never put credentials in prompts,
+    source files, or query strings.
+servers:
+  - url: https://karajkilid.ir/wp-json/wpgc/v1
+security:
+  - wordpressApplicationPassword: []
+components:
+  securitySchemes:
+    wordpressApplicationPassword:
+      type: http
+      scheme: basic
+      description: WordPress username and dedicated Application Password.
+  schemas:
+    PluginAction:
+      type: object
+      properties:
+        plugin: { type: string, description: "Installed plugin main file, e.g. akismet/akismet.php" }
+      required: [plugin]
+    ThemeAction:
+      type: object
+      properties:
+        stylesheet: { type: string, description: "Installed theme stylesheet slug" }
+      required: [stylesheet]
+    SlugInstall:
+      type: object
+      properties:
+        slug: { type: string, description: "WordPress.org plugin or theme slug" }
+      required: [slug]
+    FileWrite:
+      type: object
+      properties:
+        area: { type: string, enum: [plugins, themes] }
+        path: { type: string }
+        content: { type: string }
+      required: [area, path, content]
+    Deploy:
+      type: object
+      properties:
+        type: { type: string, enum: [plugin, theme] }
+        slug: { type: string, description: "Destination folder under plugins or themes" }
+      required: [type, slug]
+paths:
+  /status:
+    get:
+      operationId: getSiteStatus
+      summary: Check WordPress connection and capabilities
+      responses:
+        '200': { description: Site status }
+  /plugins:
+    get:
+      operationId: listPlugins
+      summary: List installed plugins
+      responses:
+        '200': { description: Installed plugins and activation states }
+  /plugins/install:
+    post:
+      operationId: installWordPressOrgPlugin
+      summary: Install a plugin from WordPress.org
+      description: Only official WordPress.org plugin packages are accepted.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SlugInstall' }
+      responses:
+        '200': { description: Installation result }
+  /plugins/activate:
+    post:
+      operationId: activatePlugin
+      summary: Activate an installed plugin
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PluginAction' }
+      responses:
+        '200': { description: Activation result }
+  /plugins/deactivate:
+    post:
+      operationId: deactivatePlugin
+      summary: Deactivate an installed plugin
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PluginAction' }
+      responses:
+        '200': { description: Deactivation result }
+  /plugins/update:
+    post:
+      operationId: updatePlugin
+      summary: Update an installed plugin
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PluginAction' }
+      responses:
+        '200': { description: Update result }
+  /plugins/delete:
+    post:
+      operationId: deletePlugin
+      summary: Delete an inactive plugin
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PluginAction' }
+      responses:
+        '200': { description: Deletion result }
+  /themes:
+    get:
+      operationId: listThemes
+      summary: List installed themes
+      responses:
+        '200': { description: Installed themes and activation states }
+  /themes/install:
+    post:
+      operationId: installWordPressOrgTheme
+      summary: Install a theme from WordPress.org
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SlugInstall' }
+      responses:
+        '200': { description: Installation result }
+  /themes/activate:
+    post:
+      operationId: activateTheme
+      summary: Activate an installed theme
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ThemeAction' }
+      responses:
+        '200': { description: Activation result }
+  /themes/update:
+    post:
+      operationId: updateTheme
+      summary: Update an installed theme
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ThemeAction' }
+      responses:
+        '200': { description: Update result }
+  /themes/delete:
+    post:
+      operationId: deleteTheme
+      summary: Delete an inactive theme
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ThemeAction' }
+      responses:
+        '200': { description: Deletion result }
+  /files:
+    get:
+      operationId: readPluginOrThemeFile
+      summary: Read a plugin or theme file
+      parameters:
+        - { name: area, in: query, required: true, schema: { type: string, enum: [plugins, themes] } }
+        - { name: path, in: query, required: true, schema: { type: string } }
+      responses:
+        '200': { description: File content, maximum 2 MB }
+    put:
+      operationId: writePluginOrThemeFile
+      summary: Create or replace a plugin or theme text file
+      description: Hidden paths, traversal, and symlinks are rejected. Maximum 2 MB.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/FileWrite' }
+      responses:
+        '200': { description: File write result }
+    delete:
+      operationId: deletePluginOrThemeFile
+      summary: Delete a regular file from a plugin or theme
+      parameters:
+        - { name: area, in: query, required: true, schema: { type: string, enum: [plugins, themes] } }
+        - { name: path, in: query, required: true, schema: { type: string } }
+      responses:
+        '200': { description: File deletion result }
+  /deploy:
+    post:
+      operationId: deploySelectedGitHubBranch
+      summary: Deploy the GitHub repository and branch selected in WordPress
+      description: Creates a backup before replacing the target. Requires a valid GitHub OAuth connection, ZipArchive, and writable filesystem. No database migrations or build steps are run.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Deploy' }
+      responses:
+        '200': { description: Deployment result and backup confirmation }
