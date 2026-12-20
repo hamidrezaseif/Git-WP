@@ -1,40 +1,59 @@
 # WP GitHub Connect
 
-WordPress plugin for editing repository files through GitHub, inspecting site diagnostics, and managing installed plugins and themes from the WordPress administrator.
+WordPress plugin for GitHub-backed code editing, site diagnostics, plugin/theme management, and authenticated remote operations.
 
-## Current version
-0.4.1
+## Version 0.5.0
 
-## Main files
-- Plugin bootstrap: `wp-github-connect.php`
-- Plugin readme: `readme.txt`
-- GitHub updater: `includes/class-wpgc-github-updater.php`
-- Local plugin/theme manager: `includes/class-wpgc-remote-manager.php`
+### WordPress Remote Agent
+- Authenticated remote status, diagnostics, plugin/theme inventory and audit log.
+- Remote installation, activation, deactivation, update and deletion of WordPress.org plugins.
+- Remote installation, activation, update and deletion of WordPress.org themes.
+- Backup-first text-file writes restricted to `wp-content/plugins/` and `wp-content/themes/`.
+- SHA-256 optimistic concurrency check for existing files.
+- HTTPS enforcement, five-minute timestamp validation, one-time nonce replay protection and a 30 requests/minute rate limit.
 
-## GitHub updater
-The plugin checks the public release manifest at:
+### Cloudflare MCP Bridge
+The `bridge/worker.js` directory contains a stateless Streamable HTTP MCP bridge deployed at `https://wpgc-mcp-bridge.hamidrezaseif.workers.dev/mcp`. It exposes tools for site status/diagnostics, inventory, plugin/theme actions and guarded file writes.
 
-`https://raw.githubusercontent.com/hamidrezaseif/Git-WP/main/update.json`
+The deployed Worker currently has no secrets configured and therefore rejects MCP calls. Before using a client that supports static Bearer authentication, add these Worker secrets in Cloudflare:
+- `MCP_BEARER_TOKEN`: a long random token required by the MCP client.
+- `WPGC_REMOTE_KEY`: must exactly match the Remote API key configured in WP GitHub Connect settings.
 
-When the manifest version is newer than the installed plugin version, the updater adds a normal WordPress plugin update entry. WordPress downloads the branch archive and runs its native Plugin Upgrader against the existing plugin basename.
+Important compatibility note: ChatGPT's custom MCP app connection currently expects OAuth (or no authentication); it does not accept a fixed API key/Bearer token. Do not expose write tools without authentication. A proper OAuth authorization flow is still required before connecting this bridge to ChatGPT's custom MCP interface.
 
-To publish a future update:
-1. Create a release branch containing the new plugin code.
-2. Update the plugin header version.
-3. Update `update.json` with the new version and matching branch archive URL.
-4. Commit and push the branch.
-5. Verify the manifest and package archive before announcing the update.
+The bridge connects only to `https://karajkilid.ir/wp-json/wpgc/v1/remote`. Do not deploy it for another WordPress site without changing the source and reviewing the security model.
 
-The updater checks metadata at most once every six hours per site. Use Dashboard > Updates > Check Again to clear the local metadata cache and check immediately.
+## Remote Agent API
 
-For future versions, update the manifest on the default `main` branch with the new version and the package URL of the corresponding release branch. The updater code does not need to be changed for each release.
+Base path: `/wp-json/wpgc/v1`
 
-## Safety and limitations
-- The updater is an update delivery mechanism, not continuous deployment.
-- Updates are delivered only when a new version is committed and the manifest is updated.
-- WordPress core handles package installation and replacement; keep a full backup before updating production.
-- The plugin's remote diagnostics API remains read-only.
-- No live production-site integration test is claimed by this repository change. Verify on staging before production rollout.
+- `GET /remote/status`
+- `POST /remote/execute`
+- `POST /remote/file`
 
-## Development
-Run PHP lint on every PHP file before merging. Test update discovery and an actual in-place update on a staging WordPress site.
+Every WordPress API call requires HTTPS and headers `X-WPGC-Key`, `X-WPGC-Timestamp` (Unix time), and a unique `X-WPGC-Nonce` (20–100 URL-safe characters). Timestamps expire after five minutes; nonces are single-use; requests are limited to 30 per minute per key.
+
+Remote plugin/theme installation is limited to WordPress.org slugs. Remote file writes accept paths only under `wp-content/plugins/` or `wp-content/themes/`, up to 1 MB. Existing files are backed up outside the public web root. Supplying `expected_sha256` prevents overwriting a file that changed since it was read.
+
+## Security and limitations
+
+- Never commit or share the GitHub token, WordPress Remote API key, or MCP bearer token.
+- The MCP bridge must be protected by `MCP_BEARER_TOKEN`; it must not be deployed without authentication.
+- No shell execution, PHP eval, arbitrary URL fetching, WordPress core writes, `wp-config.php` writes, or arbitrary filesystem path writes are exposed.
+- Remote file writes can introduce executable PHP. Use staging and independent backups before production deployment.
+- This is not yet a complete CI/CD system: no full-site snapshot, database migration runner, zero-downtime deployment or guaranteed automatic full-site rollback.
+- PHP lint success does not replace live WordPress integration tests. Test on staging before production rollout.
+
+## Installation
+1. Take a complete files-and-database backup.
+2. Upload or update the plugin ZIP and activate WP GitHub Connect.
+3. Configure GitHub token, repository and branch.
+4. Configure a unique Remote API key (at least 32 characters). The raw key is not recoverable after saving.
+5. For the Cloudflare MCP bridge, deploy `bridge/worker.js` and add the two secrets above in Cloudflare Workers settings.
+
+## Changelog
+
+= 0.5.0 =
+* Added authenticated Remote Agent endpoints for status, plugin/theme actions and backup-first file writes.
+* Added timestamp and nonce checks, HTTPS enforcement and rate limiting.
+* Added Cloudflare Streamable HTTP MCP bridge source.
