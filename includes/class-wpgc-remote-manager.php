@@ -42,7 +42,9 @@ final class WPGC_Remote_Manager {
         if (!function_exists('get_plugins')) require_once ABSPATH . 'wp-admin/includes/plugin.php';
         $plugins = get_plugins();
         $themes = wp_get_themes();
-        echo '<div class="wrap"><h1>WP GitHub Connect — Remote Management 0.4.0</h1>';\n        $notice = get_transient('wpgc_manage_notice_' . get_current_user_id());\n        if ($notice) { delete_transient('wpgc_manage_notice_' . get_current_user_id()); echo '<div class="notice notice-' . (isset($_GET['wpgc_error']) ? 'error' : 'success') . '"><p>' . esc_html($notice) . '</p></div>'; }
+        echo '<div class="wrap"><h1>WP GitHub Connect — Remote Management 0.4.0</h1>';
+        $notice = get_transient('wpgc_manage_notice_' . get_current_user_id());
+        if ($notice) { delete_transient('wpgc_manage_notice_' . get_current_user_id()); echo '<div class="notice notice-' . (isset($_GET['wpgc_error']) ? 'error' : 'success') . '"><p>' . esc_html($notice) . '</p></div>'; }
         echo '<p>These controls run locally on this WordPress site. Destructive actions require a confirmation phrase and are recorded in the audit log. Take a full backup before changes.</p>';
         echo '<h2>Plugins</h2><table class="widefat striped"><thead><tr><th>Plugin</th><th>Version</th><th>Status</th><th>Actions</th></tr></thead><tbody>';
         foreach ($plugins as $file => $p) {
