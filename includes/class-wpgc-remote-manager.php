@@ -185,4 +185,4 @@ final class WPGC_Remote_Manager {
             ]);
         }
     }
-
+}
