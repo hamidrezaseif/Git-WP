@@ -388,4 +388,6 @@ final class WP_GitHub_Connect_V031 {
     }
 
 }
-new WP_GitHub_Connect_V031();\n\nrequire_once __DIR__ . '/includes/class-wpgc-remote-manager.php';
+new WP_GitHub_Connect_V031();
+
+require_once __DIR__ . '/includes/class-wpgc-remote-manager.php';
